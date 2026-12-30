@@ -18,6 +18,7 @@ button{cursor:pointer}
 header{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px;padding:8px 8px 0;background:var(--panel);border-bottom:1px solid var(--line)}
 header b{font-size:17px;margin-right:12px;align-self:center}
 header #usz{margin-left:auto}header #exp,header #usz,header #sx{align-self:center;margin-bottom:4px}
+header #pname{align-self:center;margin:0 10px 4px 0;width:170px}
 .go{background:var(--acc);border-color:var(--acc);color:#fff}
 #tabs{display:flex;gap:2px}
 #tabs button{border-radius:6px 6px 0 0;border-bottom:0;padding:5px 14px;background:var(--bg)}
@@ -114,7 +115,7 @@ input[type=checkbox]{width:auto}
 </head>
 <body>
 <header>
-<b class="logo" role="img" aria-label="VidUI Editor"></b>
+<b class="logo" role="img" aria-label="VidUI Editor"></b><input id="pname" aria-label="Project name" maxlength="40" placeholder="Project name">
 <div id="tabs" role="tablist" aria-label="Toolbox tabs">
 <button role="tab" id="t-obj" data-tab="obj" aria-selected="true" aria-controls="p-obj">ObjectUIs</button>
 <button role="tab" id="t-des" data-tab="des" aria-selected="false" aria-controls="p-des">UI Designs</button>
@@ -196,14 +197,18 @@ if(big)Object.assign(e,{Text:cls=='TextLabel'?'Label':'Button',TextColor3:'#0000
 if(cls=='ImageLabel')Object.assign(e,{ImageId:'',ImageTransparency:0,src:'',...IMGD});
 return e}
 function upgrade(o){if(o.keys)return o;const e={...make(o.cls),...o};e.keys=[newKey(0,{x:o.PosX,y:o.PosY,w:o.SizeX,h:o.SizeY,r:o.Rotation,f:0})];['PosX','PosY','SizeX','SizeY','Rotation','Animation','Delay','Duration'].forEach(k=>delete e[k]);return e}
-try{const d=JSON.parse(localStorage.getItem('vidui-kf'));if(d){els=d.els;LEN=d.LEN;RX=d.RX||16;RY=d.RY||9;CW=d.CW||960;PPS=d.PPS||50;CH=Math.round(CW*RY/RX)}else els=(JSON.parse(localStorage.getItem('vidui-rbx'))||[]).map(upgrade)}catch(e){els=[]}
-if(!els.length){const e=upgrade({cls:'TextLabel',PosX:330,PosY:400,SizeX:300,SizeY:70,Rotation:0});Object.assign(e,{Text:'Episode 1',TextSize:40,CornerRadius:12});e.keys.push(newKey(1,{...e.keys[0].v,y:230}));els=[e]}
+const PID=new URLSearchParams(location.search).get('p'),PKEY='vidui-p-'+PID;
+let PROJ=null,hadData=false;try{PROJ=(JSON.parse(localStorage.getItem('vidui-index'))||[]).find(p=>p.id===PID)}catch(e){}
+if(!PROJ)location.replace('index.html');
+function store(){localStorage.setItem(PKEY,JSON.stringify({els,LEN,CW,PPS,RX,RY}));try{const ix=JSON.parse(localStorage.getItem('vidui-index'))||[],p=ix.find(q=>q.id===PID);if(p){p.updated=Date.now();p.layers=els.length;p.len=LEN;localStorage.setItem('vidui-index',JSON.stringify(ix))}}catch(e){}}
+try{const d=JSON.parse(localStorage.getItem(PKEY));if(d){hadData=true;els=d.els;LEN=d.LEN;RX=d.RX||16;RY=d.RY||9;CW=d.CW||960;PPS=d.PPS||50;CH=Math.round(CW*RY/RX)}else els=[]}catch(e){els=[]}
+if(!els.length&&!hadData){const e=upgrade({cls:'TextLabel',PosX:330,PosY:400,SizeX:300,SizeY:70,Rotation:0});Object.assign(e,{Text:'Episode 1',TextSize:40,CornerRadius:12});e.keys.push(newKey(1,{...e.keys[0].v,y:230}));els=[e]}
 els.forEach(e=>e.keys.forEach(k=>k.v={xs:0,ys:0,ws:0,hs:0,...k.v}));
 els.forEach(e=>{if(e.cls=='ImageLabel')for(const k in IMGD)if(e[k]===undefined)e[k]=IMGD[k];if(e.hasCorner===undefined)e.hasCorner=e.CornerRadius>0;if(e.CornerScale===undefined)e.CornerScale=0});
 let hist=[],at=-1,mode=null,rebase=null,guides=[],snapOn=true;
 function record(){const s=JSON.stringify({els,LEN,CW,PPS});if(s===hist[at])return;hist.length=at+1;hist.push(s);if(hist.length>60)hist.shift();at=hist.length-1}
 function jump(n){if(n<0||n>=hist.length)return;stop();at=n;const d=JSON.parse(hist[n]),i=els.indexOf(sel);els=d.els;LEN=d.LEN;sel=els[i]||null;extra=[];key=null;T=Math.min(T,LEN);$('menu').hidden=true;all()}
-const save=()=>{record();try{localStorage.setItem('vidui-kf',JSON.stringify({els,LEN,CW,PPS,RX,RY}))}catch(e){$('clock').textContent='Too large to autosave'}};
+const save=()=>{record();try{store()}catch(e){$('clock').textContent='Too large to autosave'}};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
 const rgb=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16));
 const rad=(e,v)=>e.hasCorner?Math.min(v.w,v.h)*e.CornerScale+e.CornerRadius:0;
@@ -708,7 +713,7 @@ else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.down
 $('xlist').onclick=ev=>{const b=ev.target.closest('[data-d]');if(b)dlImg(xi[b.dataset.d])};
 $('xlist').oninput=ev=>{const t=ev.target,i=t.dataset.x;if(i==null)return;const e=xi[i];e.ImageId=t.value;
 $('xlist').querySelectorAll('input[data-x]').forEach(n=>{const o=xi[n.dataset.x];if(o!==e&&e.src&&o.src===e.src){o.ImageId=t.value;n.value=t.value}n.classList.toggle('bad',needId(o))});
-xinfo();try{localStorage.setItem('vidui-kf',JSON.stringify({els,LEN,CW,PPS,RX,RY}))}catch(x){}};
+xinfo();try{store()}catch(x){}};
 $('xno').onclick=()=>{$('xw').hidden=true;all()};
 $('xok').onclick=()=>{$('xw').hidden=true;all();showExport()};
 $('exp').onclick=()=>{const x=$('exbox');if(!x.hidden){x.hidden=true;return}if(els.some(e=>e.cls=='ImageLabel'&&needId(e)))openXW();else showExport()};
@@ -723,7 +728,8 @@ $('szr').onclick=()=>{$('szx').value=16;$('szy').value=9;szPrev()};
 $('szno').onclick=()=>$('sz').hidden=true;
 $('szok').onclick=()=>{RX=Math.max(.1,+$('szx').value||16);RY=Math.max(.1,+$('szy').value||9);PPS=Math.max(1,+$('szp').value||50);CW=Math.round(RX*PPS);stop();applySize();$('sz').hidden=true;all()};
 document.addEventListener('keydown',ev=>{if(ev.key=='Escape'){$('sz').hidden=true;if(!$('xw').hidden){$('xw').hidden=true;all()}}});
-$('sx').onclick=()=>{stop();try{localStorage.setItem('vidui-kf',JSON.stringify({els,LEN,CW,PPS,RX,RY}))}catch(x){alert('This project is too large to save in your browser, so it was not saved. Export the Lua first, or remove big images, then try again.');return}location.href='index.html'};
+$('pname').value=PROJ?PROJ.name:'';$('pname').onchange=()=>{const v=$('pname').value.trim().slice(0,40)||PROJ.name;$('pname').value=v;PROJ.name=v;try{const ix=JSON.parse(localStorage.getItem('vidui-index'))||[],p=ix.find(q=>q.id===PID);if(p){p.name=v;localStorage.setItem('vidui-index',JSON.stringify(ix))}}catch(x){}};
+$('sx').onclick=()=>{stop();try{store()}catch(x){alert('This project is too large to save in your browser, so it was not saved. Export the Lua first, or remove big images, then try again.');return}location.href='index.html'};
 applySize();
 all();
 </script>
