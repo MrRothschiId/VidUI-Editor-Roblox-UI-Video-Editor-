@@ -6,9 +6,10 @@
 <title>VidUI Editor - Home</title>
 <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;700&family=Montserrat:wght@700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--bg:#e6e6e6;--panel:#fff;--ink:#222;--dim:#666;--line:#c4c4c4;--acc:#0074bd;--stage:#cfd3d8;box-sizing:border-box}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#1f1f1f;--panel:#2e2e2e;--ink:#ddd;--dim:#999;--line:#444;--acc:#00a2ff;--stage:#171717}}
+:root{color-scheme:light;--bg:#e6e6e6;--panel:#fff;--ink:#222;--dim:#666;--line:#c4c4c4;--acc:#0074bd;--stage:#cfd3d8;--bad:#c62828;box-sizing:border-box}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#1f1f1f;--panel:#2e2e2e;--ink:#ddd;--dim:#999;--line:#444;--acc:#00a2ff;--stage:#171717;--bad:#ff6b6b}}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:15px 'Source Sans 3',sans-serif;display:grid;grid-template-columns:220px minmax(0,1fr);padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
 aside{background:var(--panel);border-right:1px solid var(--line);padding:20px 12px;display:flex;flex-direction:column;gap:4px}
 .brand{font:700 20px Montserrat,sans-serif;padding:0 10px 18px}
@@ -20,10 +21,12 @@ main{padding:36px clamp(16px,4vw,56px);max-width:1000px}
 h1{font:700 32px Montserrat,sans-serif;margin:0 0 6px}
 .sub{color:var(--dim);margin:0 0 24px;max-width:56ch}
 .hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:28px;align-items:center;margin-bottom:36px}
-.btns{display:flex;gap:10px;flex-wrap:wrap}
-.btn{display:inline-block;padding:11px 22px;border-radius:4px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:700 15px 'Source Sans 3',sans-serif;text-decoration:none;cursor:pointer}
+button{font:inherit;color:var(--ink)}
+.btn{display:inline-block;padding:9px 18px;border-radius:4px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:700 14px 'Source Sans 3',sans-serif;text-decoration:none;cursor:pointer}
+.btn.big{padding:11px 22px;font-size:15px}
 .btn.go{background:var(--acc);border-color:var(--acc);color:#fff}
-.btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btn.bad{color:var(--bad)}
+.btn:focus-visible,.opt:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .demo{background:var(--stage);border:1px solid var(--line);border-radius:6px;overflow:hidden}
 .screen{position:relative;aspect-ratio:16/9;background:repeating-conic-gradient(#7a7a7a 0 25%,#a8a8a8 0 50%) 0 0/20px 20px}
 .box{position:absolute;left:8%;top:38%;width:30%;height:24%;background:#fff;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#222;font-weight:700;animation:mv 3s cubic-bezier(.4,0,.2,1) infinite alternate}
@@ -35,11 +38,23 @@ h1{font:700 32px Montserrat,sans-serif;margin:0 0 6px}
 @keyframes ph{from{left:8%}to{left:92%}}
 @media(prefers-reduced-motion:reduce){.box,.tl b{animation:none}}
 h2{font-size:15px;margin:0 0 10px;color:var(--dim);font-weight:700}
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px}
-.card h3{margin:0 0 4px;font-size:16px}
+.card h3{margin:0 0 2px;font-size:16px;overflow-wrap:anywhere}
 .card p{margin:0 0 12px;color:var(--dim);font-size:14px}
-#recent[hidden]{display:none}
+.tag{display:inline-block;font-size:12px;font-weight:700;color:var(--acc);margin-bottom:6px}
+.acts{display:flex;gap:6px;flex-wrap:wrap}.acts .btn{padding:6px 12px}
+#empty{color:var(--dim);margin:0}
+dialog{width:min(560px,94vw);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:18px}
+dialog::backdrop{background:#000a}
+dialog h2{color:var(--ink);font-size:18px}
+.opts{display:grid;gap:10px;margin:12px 0}
+.opt{display:flex;gap:12px;align-items:center;text-align:left;width:100%;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);cursor:pointer}
+.opt .ic{font-size:26px}
+.opt b{display:block;font-size:16px}.opt small{color:var(--dim)}
+.opt:not([aria-disabled=true]):hover{border-color:var(--acc)}
+.opt[aria-disabled=true]{opacity:.55;cursor:not-allowed}
+.soon{margin-left:auto;font-size:12px;font-weight:700;border:1px solid var(--line);border-radius:10px;padding:2px 8px;white-space:nowrap}
 @media(max-width:760px){body{grid-template-columns:1fr}aside{flex-direction:row;flex-wrap:wrap;align-items:center;border-right:0;border-bottom:1px solid var(--line);padding:10px}.brand{padding:0 10px 0 0}.hero{grid-template-columns:1fr}}
 </style>
 </head>
@@ -47,24 +62,58 @@ h2{font-size:15px;margin:0 0 10px;color:var(--dim);font-weight:700}
 <aside>
 <div class="brand">Vid<span>UI</span> Editor</div>
 <a href="index.html" aria-current="page">Home</a>
-<a href="editor.html">New project</a>
+<a href="#" id="navnew">New project</a>
 </aside>
 <main>
 <section class="hero">
 <div>
 <h1>Animate Roblox UI</h1>
 <p class="sub">Place frames, images and text, set keyframes with easing on a timeline, then export it as a Lua LocalScript.</p>
-<div class="btns"><a class="btn go" id="create" href="editor.html">Create project</a></div>
+<button class="btn go big" id="create">Create project</button>
 </div>
 <div class="demo" aria-hidden="true"><div class="screen"><div class="box">Episode 1</div></div><div class="tl"><i></i><i></i><i></i><b></b></div></div>
 </section>
-<section id="recent" hidden>
-<h2>Continue where you left off</h2>
-<div class="cards"><div class="card"><h3>Last project</h3><p id="rinfo"></p><a class="btn" href="editor.html">Open project</a></div></div>
+<section>
+<h2>Your projects</h2>
+<p id="empty" hidden>No projects yet. Click Create project to start one.</p>
+<div class="cards" id="list"></div>
 </section>
 </main>
+<dialog id="dlg" aria-labelledby="dt">
+<h2 id="dt">New project</h2>
+<p class="sub" style="margin:0">Choose what you want to make.</p>
+<div class="opts">
+<button class="opt" id="o-anim"><span class="ic" aria-hidden="true">🎞️</span><span><b>UIAnimation</b><small>Animate Roblox UI with keyframes and export Lua.</small></span></button>
+<button class="opt" aria-disabled="true"><span class="ic" aria-hidden="true">▶️</span><span><b>UIPlayTest</b><small>Test your UI the way a player sees it.</small></span><span class="soon">Coming soon</span></button>
+<button class="opt" aria-disabled="true"><span class="ic" aria-hidden="true">🎵</span><span><b>AudioEditor</b><small>Edit audio to go with your animations.</small></span><span class="soon">Coming soon</span></button>
+</div>
+<div class="acts" style="justify-content:flex-end"><button class="btn" id="dno">Cancel</button></div>
+</dialog>
 <script>
-try{const d=JSON.parse(localStorage.getItem('vidui-kf'));if(d&&d.els&&d.els.length){const n=d.els.length;document.getElementById('rinfo').textContent=n+' layer'+(n>1?'s':'')+', '+d.LEN+' s long';document.getElementById('recent').hidden=false}}catch(e){}
+const $=i=>document.getElementById(i),IK='vidui-index',DK=id=>'vidui-p-'+id;
+const load=()=>{try{return JSON.parse(localStorage.getItem(IK))||[]}catch(e){return[]}};
+const put=l=>localStorage.setItem(IK,JSON.stringify(l));
+const newId=()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
+/* move a project saved by the older single-project version into the list */
+(function(){try{if(localStorage.getItem(IK)!==null)return;const raw=localStorage.getItem('vidui-kf'),d=raw&&JSON.parse(raw);
+if(d&&d.els&&d.els.length){const id=newId();localStorage.setItem(DK(id),raw);put([{id,name:'Project 1',type:'UIAnimation',updated:Date.now(),layers:d.els.length,len:d.LEN||3}]);localStorage.removeItem('vidui-kf')}}catch(e){}})();
+function create(){const l=load();let n=l.length+1;while(l.some(p=>p.name==='Project '+n))n++;const id=newId();
+try{localStorage.setItem(DK(id),JSON.stringify({els:[],LEN:3,CW:960,PPS:50,RX:16,RY:9}));l.push({id,name:'Project '+n,type:'UIAnimation',updated:Date.now(),layers:0,len:3});put(l)}
+catch(e){alert('Could not create the project because your browser storage is full.');return}
+location.href='editor.html?p='+id}
+function show(){const l=load().sort((a,b)=>b.updated-a.updated);$('empty').hidden=l.length>0;
+$('list').innerHTML=l.map(p=>`<div class="card"><span class="tag">${esc(p.type)}</span><h3>${esc(p.name)}</h3><p>${p.layers} layer${p.layers==1?'':'s'}, ${p.len} s long<br>Edited ${new Date(p.updated).toLocaleDateString()}</p><div class="acts"><a class="btn go" href="editor.html?p=${esc(p.id)}">Open</a><button class="btn" data-a="ren" data-id="${esc(p.id)}">Rename</button><button class="btn bad" data-a="del" data-id="${esc(p.id)}">Delete</button></div></div>`).join('')}
+$('list').onclick=ev=>{const b=ev.target.closest('[data-a]');if(!b)return;const l=load(),p=l.find(x=>x.id===b.dataset.id);if(!p)return;
+if(b.dataset.a=='ren'){const v=(prompt('Project name',p.name)||'').trim().slice(0,40);if(v){p.name=v;put(l)}}
+else if(confirm('Delete "'+p.name+'"? This cannot be undone.')){localStorage.removeItem(DK(p.id));put(l.filter(x=>x!==p))}
+show()};
+const ask=()=>$('dlg').showModal();
+$('create').onclick=ask;$('navnew').onclick=ev=>{ev.preventDefault();ask()};
+$('dno').onclick=()=>$('dlg').close();
+$('dlg').onclick=ev=>{if(ev.target===$('dlg'))$('dlg').close()};
+$('o-anim').onclick=create;
+show();
 </script>
 </body>
 </html>
