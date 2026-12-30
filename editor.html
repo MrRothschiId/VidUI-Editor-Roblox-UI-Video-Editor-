@@ -274,7 +274,7 @@ function render(){
 const st=$('stage');st.innerHTML='';
 els.forEach(e=>{if(!e.Visible)return;
 const q=pose(e,T),v={...q,x:q.x+q.xs*CW,y:q.y+q.ys*CH,w:q.w+q.ws*CW,h:q.h+q.hs*CH},a=1-v.f,d=document.createElement('div');
-d.className='el'+(e===sel?' sel':'')+(extra.includes(e)?' msel':'');
+d._e=e;d.className='el'+(e===sel?' sel':'')+(extra.includes(e)?' msel':'');
 d.style.cssText=`left:${v.x-e.AnchorX*v.w}px;top:${v.y-e.AnchorY*v.h}px;width:${v.w}px;height:${v.h}px;border-radius:${rad(e,v)}px;background:rgba(${rgb(e.BackgroundColor3)},${(1-e.BackgroundTransparency)*a});transform:rotate(${v.r}deg);transform-origin:${e.AnchorX*100}% ${e.AnchorY*100}%`;
 if(isText(e)){fixText(e);d.innerHTML=textHTML(e,a)}
 if(e.src)d.innerHTML=imgHtml(e,v,a);if(e.glyph)d.innerHTML=glyphHtml(e,a);
@@ -730,6 +730,29 @@ $('szok').onclick=()=>{RX=Math.max(.1,+$('szx').value||16);RY=Math.max(.1,+$('sz
 document.addEventListener('keydown',ev=>{if(ev.key=='Escape'){$('sz').hidden=true;if(!$('xw').hidden){$('xw').hidden=true;all()}}});
 $('pname').value=PROJ?PROJ.name:'';$('pname').onchange=()=>{const v=$('pname').value.trim().slice(0,40)||PROJ.name;$('pname').value=v;PROJ.name=v;try{const ix=JSON.parse(localStorage.getItem('vidui-index'))||[],p=ix.find(q=>q.id===PID);if(p){p.name=v;localStorage.setItem('vidui-index',JSON.stringify(ix))}}catch(x){}};
 $('sx').onclick=()=>{stop();try{store()}catch(x){alert('This project is too large to save in your browser, so it was not saved. Export the Lua first, or remove big images, then try again.');return}location.href='index.html'};
+$('wrap').addEventListener('pointerdown',ev=>{
+if(ev.button||sliceOn||ev.target.closest('.el,#giz .h'))return;
+ev.preventDefault();document.activeElement.blur();stop();
+const mod=ev.ctrlKey||ev.metaKey||ev.shiftKey,base=mod?new Set(selList()):new Set();
+const w=$('wrap'),wb=w.getBoundingClientRect(),x0=ev.clientX,y0=ev.clientY;
+const box=document.createElement('div');box.className='marq';box.hidden=true;w.append(box);
+const dom=[...$('stage').querySelectorAll('.el')];
+let moved=false,hit=new Set(base);
+const mv=m=>{
+if(!moved&&Math.hypot(m.clientX-x0,m.clientY-y0)<4)return;
+moved=true;box.hidden=false;
+const l=Math.min(x0,m.clientX),r=Math.max(x0,m.clientX),t=Math.min(y0,m.clientY),b=Math.max(y0,m.clientY);
+box.style.cssText=`left:${l-wb.left}px;top:${t-wb.top}px;width:${r-l}px;height:${b-t}px`;
+hit=new Set(base);
+dom.forEach(d=>{const q=d.getBoundingClientRect();if(q.right>=l&&q.left<=r&&q.bottom>=t&&q.top<=b&&d._e)hit.add(d._e)});
+dom.forEach(d=>{const on=hit.has(d._e);d.classList.toggle('msel',on&&d._e!==sel);d.classList.toggle('sel',on&&d._e===sel)})};
+const up=()=>{
+removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);
+box.remove();
+if(!moved){if(!mod){sel=null;extra=[];csel=null;key=null}}
+else{const list=els.filter(e=>hit.has(e));sel=list.pop()||null;extra=list;csel=null;key=null}
+tree();timeline();props_();render()};
+addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)});
 applySize();
 all();
 </script>
