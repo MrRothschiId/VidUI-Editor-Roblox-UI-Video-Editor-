@@ -638,7 +638,7 @@ if(on&&!sel){$('clock').textContent='Select a layer first';return}
 if(on&&sliceOn)sliceMode(false);
 anchorOn=on;
 $('wrap').style.cursor=on?'crosshair':'';
-$('mode').textContent=on?'Anchor mode: hover over the UI and click to set AnchorPoint (snaps to corners/edges/center, hold Alt for free, Esc to cancel).':FREE;
+$('mode').textContent=on?'Anchor mode: hover over the UI and click to set AnchorPoint (hold Shift to snap to corners/edges/center, Esc to cancel).':FREE;
 if(!on&&apDot){apDot.remove();apDot=null}
 if(on&&!apDot){apDot=document.createElement('div');apDot.id='apdot';apDot.hidden=true;apDot.innerHTML='<b></b>';$('wrap').append(apDot)}
 props_()}
@@ -648,7 +648,7 @@ const q=pose(sel,T),w=Math.max(1,q.w+q.ws*CW),h=Math.max(1,q.h+q.hs*CH),ox=q.x+q
 const r=-q.r*Math.PI/180,dx=px-ox,dy=py-oy;
 const lx=sel.AnchorX*w+dx*Math.cos(r)-dy*Math.sin(r),ly=sel.AnchorY*h+dx*Math.sin(r)+dy*Math.cos(r);
 let ax=Math.max(0,Math.min(1,lx/w)),ay=Math.max(0,Math.min(1,ly/h));
-if(!ev.altKey){[0,.5,1].forEach(t=>{if(Math.abs(ax-t)<=.08)ax=t;if(Math.abs(ay-t)<=.08)ay=t})}
+if(ev.shiftKey){[0,.5,1].forEach(t=>{if(Math.abs(ax-t)<=.08)ax=t;if(Math.abs(ay-t)<=.08)ay=t})}
 ax=+ax.toFixed(3);ay=+ay.toFixed(3);
 const cr=q.r*Math.PI/180,cx=ox+(ax-sel.AnchorX)*w*Math.cos(cr)-(ay-sel.AnchorY)*h*Math.sin(cr);
 const cy=oy+(ax-sel.AnchorX)*w*Math.sin(cr)+(ay-sel.AnchorY)*h*Math.cos(cr);
