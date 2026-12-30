@@ -42,6 +42,10 @@ h2{font-size:14px;margin:0;padding:4px 8px;border-bottom:1px solid var(--line)}
 #tree,#props{max-height:26vh;overflow:auto}#tree+*,#props{max-height:65vh}#filter{width:100%}
 .pr{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:center;min-height:30px;padding:0 8px 0 22px;border-bottom:1px solid var(--line)}
 .pr>span:first-child{overflow:hidden;text-overflow:ellipsis}.pr input:not([type=checkbox]),.pr select{border-color:transparent;background:transparent;width:100%}.pr input:focus{border-color:var(--acc)}.pr input:disabled{color:var(--dim)}
+.apwrap{display:flex;gap:4px;align-items:center;min-width:0}.apwrap input{min-width:0;flex:1}
+.apwrap .apbtn{flex:none;padding:1px 7px;font-size:12px}
+#apdot{position:absolute;z-index:10;pointer-events:none;width:13px;height:13px;margin:-7px 0 0 -7px;border-radius:50%;background:#ff3b6b;border:2px solid #fff;box-shadow:0 1px 4px #0008}
+#apdot b{position:absolute;left:12px;top:-22px;background:#ff3b6b;color:#fff;font:700 11px 'Source Sans 3',sans-serif;padding:1px 5px;border-radius:3px;white-space:nowrap}
 .gh{font-weight:700;background:var(--bg);padding:5px 8px;cursor:pointer}summary.pr{padding-left:8px;cursor:pointer}summary.pr>span::before{content:'▸ '}details[open]>summary.pr>span::before{content:'▾ '}.sub{padding-left:40px}
 .col{display:flex;gap:4px}.pr .col input[type=color]{width:30px;flex:none;border-color:var(--line)}
 #tree div{padding:3px 8px;cursor:pointer;user-select:none}
@@ -413,11 +417,11 @@ const inp=(k,val,type='text',x='')=>`<input data-k="${k}" type="${type}" value="
 const plain=k=>row(k,typeof sel[k]=='boolean'?`<input data-k="${k}" type="checkbox" ${sel[k]?'checked':''}>`:inp(k,sel[k],typeof sel[k]=='number'?'number':'text','step="any"'));
 const ro=(n,val)=>row(n,`<input value="${esc(val)}" disabled>`);
 const col=k=>row(k,`<span class="col">${inp(k,sel[k],'color')}${inp(k+':rgb',`[${rgb(sel[k]).join(', ')}]`)}</span>`);
-const fold=(n,text,parts)=>n.toLowerCase().includes(F)?`<details data-g="${n}" ${shut.has(n)?'':'open'}><summary class="pr" title="${esc(TIP[n])}"><span>${n}</span>${inp(n,text)}</summary>${parts.map(([l,k,val])=>`<label class="pr sub"><span>${l}</span>${inp(k,n3(val),'number','step="any"')}</label>`).join('')}</details>`:'';
+const fold=(n,text,parts,extraBtn='')=>n.toLowerCase().includes(F)?`<details data-g="${n}" ${shut.has(n)?'':'open'}><summary class="pr" title="${esc(TIP[n])}"><span>${n}</span>${extraBtn?`<span class="apwrap">${inp(n,text)}${extraBtn}</span>`:inp(n,text)}</summary>${parts.map(([l,k,val])=>`<label class="pr sub"><span>${l}</span>${inp(k,n3(val),'number','step="any"')}</label>`).join('')}</details>`:'';
 const udim=(n,a,b,c,d)=>fold(n,`{${n3(v[a])}, ${n3(v[b])}},{${n3(v[c])}, ${n3(v[d])}}`,[['X Scale','v.'+a,v[a]],['X Offset','v.'+b,v[b]],['Y Scale','v.'+c,v[c]],['Y Offset','v.'+d,v[d]]]);
 const grp=(n,h)=>h?`<details data-g="${n}" ${shut.has(n)?'':'open'}><summary class="gh">${n}</summary>${h}</details>`:'';
 if(csel===sel){P.innerHTML=grp('Data',ro('ClassName','UICorner')+ro('Name','UICorner')+ro('Parent',sel.Name)+fold('CornerRadius',`${n3(sel.CornerScale)}, ${n3(sel.CornerRadius)}`,[['Scale','CornerScale',sel.CornerScale],['Offset','CornerRadius',sel.CornerRadius]]))+'<div class="acts"><button data-act="delc">Delete UICorner</button></div>';P.querySelectorAll('details').forEach(d=>d.ontoggle=()=>shut[d.open?'delete':'add'](d.dataset.g));return}
-let h=grp('Data',ro('ClassName',sel.cls)+plain('Name')+ro('Parent','Video')+udim('Position','xs','x','ys','y')+udim('Size','ws','w','hs','h')+fold('AnchorPoint',`${sel.AnchorX}, ${sel.AnchorY}`,[['X','AnchorX',sel.AnchorX],['Y','AnchorY',sel.AnchorY]])+row('Rotation',inp('v.r',n3(v.r),'number','step="any"'))+plain('Visible')+ro('ZIndex',els.indexOf(sel)+1));
+let h=grp('Data',ro('ClassName',sel.cls)+plain('Name')+ro('Parent','Video')+udim('Position','xs','x','ys','y')+udim('Size','ws','w','hs','h')+fold('AnchorPoint',`${sel.AnchorX}, ${sel.AnchorY}`,[['X','AnchorX',sel.AnchorX],['Y','AnchorY',sel.AnchorY]],`<button type="button" class="apbtn${anchorOn?' go':''}" data-act="setap" title="Click on the UI in the preview to set AnchorPoint">${anchorOn?'Cancel':'Set'}</button>`)+row('Rotation',inp('v.r',n3(v.r),'number','step="any"'))+plain('Visible')+ro('ZIndex',els.indexOf(sel)+1));
 if(sel.glyph)h+=grp('CustomFont',plain('Text')+plain('TextSize')+plain('LetterSpacing'));
 h+=grp('Appearance',col('BackgroundColor3')+plain('BackgroundTransparency'));
 if(isText(sel)){fixText(sel);const sl=(k,o)=>row(k,`<select data-k="${k}">${o.map(x=>`<option ${x==sel[k]?'selected':''}>${x}</option>`).join('')}</select>`);
@@ -628,7 +632,37 @@ else if(d.c!='ok')return;
 if(d.c=='ok'||!key){$('menu').hidden=true}else menu();all()};
 $('menu').onchange=ev=>{const i=ev.target.dataset.b;if(i!=null){const bv=i%2?+ev.target.value:Math.max(0,Math.min(1,+ev.target.value));grp().forEach(x=>x.b[i]=bv);menu();all()}};
 function add(e){stop();els.push(e);sel=e;extra=[];key=null;all()}
-let sliceOn=false;const FREE='Drag mode: free (R rotate, X left/right, Y up/down)';
+let sliceOn=false,anchorOn=false,apDot=null;const FREE='Drag mode: free (R rotate, X left/right, Y up/down)';
+function anchorMode(on){
+if(on&&!sel){$('clock').textContent='Select a layer first';return}
+if(on&&sliceOn)sliceMode(false);
+anchorOn=on;
+$('wrap').style.cursor=on?'crosshair':'';
+$('mode').textContent=on?'Anchor mode: hover over the UI and click to set AnchorPoint (snaps to corners/edges/center, hold Alt for free, Esc to cancel).':FREE;
+if(!on&&apDot){apDot.remove();apDot=null}
+if(on&&!apDot){apDot=document.createElement('div');apDot.id='apdot';apDot.hidden=true;apDot.innerHTML='<b></b>';$('wrap').append(apDot)}
+props_()}
+function apAt(ev){
+const b=$('wrap').getBoundingClientRect(),k=CW/b.width,px=(ev.clientX-b.left)*k,py=(ev.clientY-b.top)*k;
+const q=pose(sel,T),w=Math.max(1,q.w+q.ws*CW),h=Math.max(1,q.h+q.hs*CH),ox=q.x+q.xs*CW,oy=q.y+q.ys*CH;
+const r=-q.r*Math.PI/180,dx=px-ox,dy=py-oy;
+const lx=sel.AnchorX*w+dx*Math.cos(r)-dy*Math.sin(r),ly=sel.AnchorY*h+dx*Math.sin(r)+dy*Math.cos(r);
+let ax=Math.max(0,Math.min(1,lx/w)),ay=Math.max(0,Math.min(1,ly/h));
+if(!ev.altKey){[0,.5,1].forEach(t=>{if(Math.abs(ax-t)<=.08)ax=t;if(Math.abs(ay-t)<=.08)ay=t})}
+ax=+ax.toFixed(3);ay=+ay.toFixed(3);
+const cr=q.r*Math.PI/180,cx=ox+(ax-sel.AnchorX)*w*Math.cos(cr)-(ay-sel.AnchorY)*h*Math.sin(cr);
+const cy=oy+(ax-sel.AnchorX)*w*Math.sin(cr)+(ay-sel.AnchorY)*h*Math.cos(cr);
+return{ax,ay,sx:cx/k,sy:cy/k}}
+document.addEventListener('keydown',ev=>{if(anchorOn&&ev.key=='Escape')anchorMode(false)});
+document.addEventListener('pointermove',ev=>{if(!anchorOn||!sel||!apDot)return;const p=apAt(ev);apDot.hidden=false;apDot.style.left=p.sx+'px';apDot.style.top=p.sy+'px';apDot.firstChild.textContent=p.ax+', '+p.ay});
+document.addEventListener('pointerdown',ev=>{if(!anchorOn||!sel||!ev.target.closest('#wrap'))return;ev.preventDefault();ev.stopPropagation();stop();
+const p=apAt(ev),oldX=sel.AnchorX,oldY=sel.AnchorY,dax=p.ax-oldX,day=p.ay-oldY;
+sel.AnchorX=p.ax;sel.AnchorY=p.ay;
+sel.keys.forEach(k=>{const kw=k.v.w+k.v.ws*CW,kh=k.v.h+k.v.hs*CH,kr=k.v.r*Math.PI/180,dlx=dax*kw,dly=day*kh;
+const shx=dlx*Math.cos(kr)-dly*Math.sin(kr),shy=dlx*Math.sin(kr)+dly*Math.cos(kr);
+if(k.v.x===0&&k.v.xs!==0)k.v.xs=+(k.v.xs+shx/CW).toFixed(4);else k.v.x=+(k.v.x+shx).toFixed(3);
+if(k.v.y===0&&k.v.ys!==0)k.v.ys=+(k.v.ys+shy/CH).toFixed(4);else k.v.y=+(k.v.y+shy).toFixed(3)});
+anchorMode(false);all();$('mode').textContent=`AnchorPoint set to ${p.ax}, ${p.ay}`},true);
 function sliceMode(on){sliceOn=on;$('slbtn').classList.toggle('go',on);$('wrap').style.cursor=on?'crosshair':'';$('mode').textContent=on?'Slice mode: drag a line across an image. Hold Shift for a straight line, Esc to stop.':FREE;if(on)$('sl').setAttribute('viewBox',`0 0 ${CW} ${CH}`)}
 $('slbtn').onclick=()=>sliceMode(!sliceOn);
 document.addEventListener('keydown',ev=>{if(sliceOn&&ev.key=='Escape')sliceMode(false)});
@@ -697,8 +731,9 @@ else if(k.endsWith(':rgb')){if(nums.length==1||nums.length==3)sel[k.slice(0,-4)]
 else if(t.type=='number'){let x=num;if(k.endsWith('Transparency'))x=Math.max(0,Math.min(1,x));if(k=='TextSize')x=Math.max(1,x);if(k=='CornerScale')x=Math.max(0,Math.min(.5,x));if(k=='CornerRadius')x=Math.max(0,x);sel[k]=x}
 else sel[k]=t.type=='checkbox'?t.checked:t.value;
 all()};
-$('props').onclick=ev=>{if(ev.target.tagName=='INPUT'&&ev.target.closest('summary'))ev.preventDefault();const a=ev.target.closest('[data-act]')?.dataset.act;if(!a)return;const i=els.indexOf(sel);
+$('props').onclick=ev=>{if((ev.target.tagName=='INPUT'||ev.target.closest('button'))&&ev.target.closest('summary'))ev.preventDefault();const a=ev.target.closest('[data-act]')?.dataset.act;if(!a)return;const i=els.indexOf(sel);
 if(a=='bold'||a=='ital'){const t=ev.target.closest('[data-act]');if(a=='bold')sel.Weight=sel.Weight=='Bold'?'Regular':'Bold';else sel.Italic=!sel.Italic;all();return}
+if(a=='setap'){anchorMode(!anchorOn);return}
 if(a=='img'){target=sel;$('file').click();return}
 if(a=='delc'){sel.hasCorner=false;sel.CornerRadius=0;sel.CornerScale=0;csel=null;all();return}
 if(a=='dup'){addMany(cloneLayers(selList(),20,true));return}
@@ -743,7 +778,7 @@ document.addEventListener('keydown',ev=>{if(ev.key=='Escape'){$('sz').hidden=tru
 $('pname').value=PROJ?PROJ.name:'';$('pname').onchange=()=>{const v=$('pname').value.trim().slice(0,40)||PROJ.name;$('pname').value=v;PROJ.name=v;try{const ix=JSON.parse(localStorage.getItem('vidui-index'))||[],p=ix.find(q=>q.id===PID);if(p){p.name=v;localStorage.setItem('vidui-index',JSON.stringify(ix))}}catch(x){}};
 $('sx').onclick=()=>{stop();try{store()}catch(x){alert('This project is too large to save in your browser, so it was not saved. Export the Lua first, or remove big images, then try again.');return}location.href='index.html'};
 $('wrap').addEventListener('pointerdown',ev=>{
-if(ev.button||sliceOn||ev.target.closest('.el,#giz .h'))return;
+if(ev.button||sliceOn||anchorOn||ev.target.closest('.el,#giz .h'))return;
 ev.preventDefault();document.activeElement.blur();stop();
 const mod=ev.ctrlKey||ev.metaKey||ev.shiftKey,base=mod?new Set(selList()):new Set();
 const w=$('wrap'),wb=w.getBoundingClientRect(),x0=ev.clientX,y0=ev.clientY;
