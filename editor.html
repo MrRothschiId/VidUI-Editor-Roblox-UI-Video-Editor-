@@ -60,6 +60,11 @@ input[type=checkbox]{width:auto}
 .lane{position:relative;margin:0 10px}
 .key{position:absolute;top:7px;width:11px;height:11px;margin-left:-6px;background:var(--kc,#b58cff);transform:rotate(45deg);cursor:ew-resize;touch-action:none}
 .key.kg{border:2px solid #fc0;box-sizing:border-box}.key.sel{background:#fff;outline:2px solid var(--kc,#b58cff)}.key.off{opacity:.3}.key.dim{background:#bbb;opacity:.45}.key.dim.sel{outline:2px solid #888;opacity:.8}.key.hi{transform:rotate(45deg) scale(1.5);z-index:3}
+#ksnap{display:inline-flex;align-items:center;gap:5px;border:0;padding:0;margin-left:4px;font-size:13px;cursor:pointer}
+#ksnap .ksbox{display:inline-flex;align-items:center;gap:3px;border:1px solid var(--line);border-radius:4px;background:var(--bg);padding:1px 6px}
+#ksnap input[type=number]{width:56px;border:0;background:transparent;padding:2px 2px;font-weight:700;text-align:right}
+#ksnap input[type=number]:focus{outline:none}
+#ksnap.off .ksbox{opacity:.5}
 #ksel{margin-left:auto;display:flex;align-items:center;gap:4px}#ksel output{min-width:64px;text-align:center;font-weight:700;font-size:18px;border:2px solid var(--ink);border-radius:3px;padding:1px 10px}#ksel button{border:0;background:transparent;font-size:24px;line-height:1;padding:0 6px}
 .row.all{background:var(--bg)}.row.all>span{font-weight:700}
 
@@ -144,7 +149,7 @@ input[type=checkbox]{width:auto}
 <section><h2 id="ptitle">Properties</h2><input id="filter" placeholder="Filter Properties" aria-label="Filter Properties"><div id="props"></div></section>
 </div>
 </main>
-<section id="tl"><div class="bar"><button id="play" class="go" title="Space">▶ Play</button><button id="loop" aria-pressed="false">🔁 Loop</button><button id="auto" class="go" aria-pressed="true">⏺ Auto Key</button><span id="clock"></span><label style="display:flex;gap:4px;border:0">Length<input id="len" type="number" min="1" step="0.5"></label><button id="addk">◆ Add keyframe</button><button id="km">Keyframe menu</button><button id="kcopy" title="Ctrl+C">Copy</button><button id="kcut" title="Ctrl+X">Cut</button><button id="paste" title="Ctrl+V">Paste</button><span id="ksel" title="Keyframe selector: ALL, then keyframe 0, 1, 2..."><button id="kprev" aria-label="Previous keyframe">‹</button><output id="kval">ALL</output><button id="knext" aria-label="Next keyframe">›</button></span></div><label class="sl">Stretch<input id="zr" type="range" min="1" max="20" step="0.5" value="1"></label><div id="scroll"><div id="track"><div id="ruler" class="row"><span>Seconds</span><div class="lane"></div></div><div id="rows"></div><div id="head"></div></div></div></section>
+<section id="tl"><div class="bar"><button id="play" class="go" title="Space">▶ Play</button><button id="loop" aria-pressed="false">🔁 Loop</button><button id="auto" class="go" aria-pressed="true">⏺ Auto Key</button><span id="clock"></span><label style="display:flex;gap:4px;border:0">Length<input id="len" type="number" min="1" step="0.5"></label><button id="addk">◆ Add keyframe</button><button id="km">Keyframe menu</button><button id="kcopy" title="Ctrl+C">Copy</button><button id="kcut" title="Ctrl+X">Cut</button><button id="paste" title="Ctrl+V">Paste</button><span id="ksnap" title="Snap keyframes to time intervals (hold Alt while dragging to bypass)"><input id="ksnapon" type="checkbox" checked aria-label="Enable keyframe snap"><span class="ksbox"><span aria-hidden="true">↔</span><input id="ksnapstep" type="number" min="0.01" step="0.1" value="1" aria-label="Keyframe snap interval in seconds"><span>s</span></span></span><span id="ksel" title="Keyframe selector: ALL, then keyframe 0, 1, 2..."><button id="kprev" aria-label="Previous keyframe">‹</button><output id="kval">ALL</output><button id="knext" aria-label="Next keyframe">›</button></span></div><label class="sl">Stretch<input id="zr" type="range" min="1" max="20" step="0.5" value="1"></label><div id="scroll"><div id="track"><div id="ruler" class="row"><span>Seconds</span><div class="lane"></div></div><div id="rows"></div><div id="head"></div></div></div></section>
 <div id="menu" hidden></div>
 <div id="xw" hidden><div id="xd" role="dialog" aria-label="Image IDs needed">
 <h3>⚠ Your images need an Image ID</h3>
@@ -183,7 +188,10 @@ input[type=checkbox]{width:auto}
 const FONTS={SourceSans:"400 1em 'Source Sans 3'",SourceSansBold:"700 1em 'Source Sans 3'",GothamBold:"700 1em Montserrat",FredokaOne:"600 1em Fredoka"};
 const INTERP=['Constant','Linear','Bezier','Back','Bounce','Elastic'],STYLES=['Sine','Quad','Cubic','Quart','Quint','Exponential','Circular'],DIRS=['Auto','In','Out','InOut','OutIn'];
 const KC={Constant:'#9e9e9e',Linear:'#4fc3f7',Bezier:'#ffb74d',Back:'#f06292',Bounce:'#81c784',Elastic:'#ba68c8',Sine:'#b58cff',Quad:'#7986cb',Cubic:'#4db6ac',Quart:'#dce775',Quint:'#ff8a65',Exponential:'#e57373',Circular:'#a1887f'};
-let kix=null;
+let kix=null,kSnapOn=true,kSnapStep=1;
+try{const ks=JSON.parse(localStorage.getItem('vidui-ksnap'));if(ks){if(typeof ks.on=='boolean')kSnapOn=ks.on;if(ks.step>0)kSnapStep=ks.step}}catch(e){}
+const snapT=(t,alt)=>{if(!kSnapOn||alt||!(kSnapStep>0))return +Math.max(0,Math.min(LEN,t)).toFixed(3);return +Math.max(0,Math.min(LEN,Math.round(t/kSnapStep)*kSnapStep)).toFixed(3)};
+const saveSnap=()=>{try{localStorage.setItem('vidui-ksnap',JSON.stringify({on:kSnapOn,step:kSnapStep}))}catch(e){}};
 const A={PosX:'x',PosY:'y',SizeX:'w',SizeY:'h',Rotation:'r',Fade:'f'};
 let els=[],sel=null,csel=null,key=null,clip=null,T=0,raf=0,LEN=3,target=null,RX=16,RY=9,CH=540,CW=960,PPS=50,extra=[],ksl=new Set(),kanc=null,ganc=null,tanc=null,kclip=null,lastCopy='';
 const $=i=>document.getElementById(i);
@@ -323,7 +331,7 @@ if(ev.ctrlKey||ev.metaKey){const on=g.ks.every(k=>ksl.has(k));kin(g.ks).forEach(
 if(ev.shiftKey&&ganc!=null){const lo=Math.min(ganc,g.t)-.0051,hi=Math.max(ganc,g.t)+.0051;ksl=new Set(src.filter(k=>k.t>=lo&&k.t<=hi));key=null;timeline();props_();render();return}
 if(!(g.ks.some(k=>ksl.has(k))&&ksl.size>g.ks.length))ksl=new Set(kin(g.ks));ganc=g.t;key=null;
 const mv=[...ksl],st=mv.map(k=>k.t),w=al.clientWidth,sx=ev.clientX,t0=g.t;
-onpointermove=m=>{if(Math.abs(m.clientX-sx)<3)return;const dt=Math.max(-Math.min(...st),Math.min(LEN-Math.max(...st),(m.clientX-sx)/w*LEN));mv.forEach((k,i)=>k.t=+(st[i]+dt).toFixed(3));T=+(t0+dt).toFixed(3);timeline();render()};
+onpointermove=m=>{if(Math.abs(m.clientX-sx)<3)return;const raw=t0+(m.clientX-sx)/w*LEN,dt=Math.max(-Math.min(...st),Math.min(LEN-Math.max(...st),snapT(raw,m.altKey)-t0));mv.forEach((k,i)=>k.t=+(st[i]+dt).toFixed(3));T=+(t0+dt).toFixed(3);timeline();render()};
 onpointerup=onpointercancel=()=>{onpointermove=onpointerup=onpointercancel=null;els.forEach(e=>e.keys.sort((a,b)=>a.t-b.t));all()}};
 al.append(d)});
 return ar}
@@ -339,8 +347,8 @@ d.onpointerdown=ev=>{ev.preventDefault();stop();sel=e;csel=null;
 if(ev.ctrlKey||ev.metaKey){if(ksl.has(k))kin([k]).forEach(x=>ksl.delete(x));else kin([k]).forEach(x=>ksl.add(x));key=ksl.has(k)?k:([...ksl].pop()||null);kanc=k;if(key)T=key.t;timeline();props_();render();return}
 if(ev.shiftKey&&kanc&&e.keys.includes(kanc)){const a=e.keys.indexOf(kanc),lo=Math.min(a,ki),hi=Math.max(a,ki);ksl=new Set(e.keys.slice(lo,hi+1));key=k;T=k.t;timeline();props_();render();return}
 if(!(ksl.has(k)&&ksl.size>1))ksl=new Set(kin([k]));key=k;kanc=k;T=k.t;
-const g=[...ksl],st=g.map(x=>x.t),lo=Math.min(...st),hi=Math.max(...st),w=row.lastChild.clientWidth,sx=ev.clientX;
-onpointermove=m=>{if(Math.abs(m.clientX-sx)<3)return;const dt=Math.max(-lo,Math.min(LEN-hi,(m.clientX-sx)/w*LEN));g.forEach((x,i)=>x.t=+(st[i]+dt).toFixed(3));T=k.t;$('rows').querySelectorAll('.row:not(.all) .key').forEach(q=>q.style.left=q._k.t/LEN*100+'%');render()};
+const g=[...ksl],st=g.map(x=>x.t),lo=Math.min(...st),hi=Math.max(...st),t0=k.t,w=row.lastChild.clientWidth,sx=ev.clientX;
+onpointermove=m=>{if(Math.abs(m.clientX-sx)<3)return;const raw=t0+(m.clientX-sx)/w*LEN,dt=Math.max(-lo,Math.min(LEN-hi,snapT(raw,m.altKey)-t0));g.forEach((x,i)=>x.t=+(st[i]+dt).toFixed(3));T=k.t;$('rows').querySelectorAll('.row:not(.all) .key').forEach(q=>q.style.left=q._k.t/LEN*100+'%');render()};
 onpointerup=onpointercancel=()=>{onpointermove=onpointerup=onpointercancel=null;els.forEach(f=>f.keys.sort((a,b)=>a.t-b.t));all()}};
 d.oncontextmenu=ev=>{ev.preventDefault();sel=e;key=k;menu()};
 row.lastChild.append(d)});
@@ -389,6 +397,10 @@ else if(c=='v'&&kclip&&lastCopy=='keys'){ev.preventDefault();ev.stopImmediatePro
 const step=d=>{kix=((kix||0)+d+51)%51||null;timeline()};
 $('knext').onclick=()=>step(1);
 $('kprev').onclick=()=>step(-1);
+const syncSnapUi=()=>{$('ksnapon').checked=kSnapOn;$('ksnapstep').value=kSnapStep;$('ksnap').classList.toggle('off',!kSnapOn)};
+syncSnapUi();
+$('ksnapon').onchange=()=>{kSnapOn=$('ksnapon').checked;syncSnapUi();saveSnap()};
+$('ksnapstep').onchange=$('ksnapstep').oninput=()=>{const v=parseFloat($('ksnapstep').value);if(v>0){kSnapStep=Math.max(0.01,v);saveSnap()}};
 const shut=new Set(['Position','Size','AnchorPoint']);
 const TIP={ClassName:'The type of this object.',Parent:'The object that contains this one.',Name:'The name shown in Explorer.',Visible:'Whether the object is drawn.',ZIndex:'Draw order. Use Move up and Move down.',AnchorPoint:'The point of the object that Position places. 0, 0 is top left; 0.5, 0.5 is the center.',Position:'{X Scale, X Offset},{Y Scale, Y Offset}',Size:'{Width Scale, Width Offset},{Height Scale, Height Offset}',Rotation:'Degrees, clockwise.',BackgroundColor3:'Background color.',BackgroundTransparency:'0 is solid, 1 is invisible.',CornerRadius:'UDim: {Scale, Offset}. Scale is a fraction of the smaller side; 0.5 makes a pill.',Fade:'Editor only: fades the whole object. 1 is invisible.',ImageId:'Your uploaded Roblox image ID.',ScaleType:'How the image fits the label: Stretch, Crop, Tile, Slice or Fit.',SliceCenter:'Rect in image pixels: {Min X, Min Y},{Max X, Max Y}. Used by Slice.',SliceScale:'Scales the slice borders. Used by Slice.',TileSize:'UDim2 size of one tile, relative to the label. Used by Tile.'};
 const n3=x=>+(+x).toFixed(3);
@@ -596,7 +608,7 @@ function ruler(){const tr=$('track'),lane=$('ruler').lastElementChild;tr.style.w
 const pps=Math.max(1,lane.clientWidth)/LEN,maj=[.05,.1,.25,.5,1,2,5,10].find(s=>s*pps>=55)||10;
 tr.style.setProperty('--maj',maj/LEN*100+'%');tr.style.setProperty('--min',maj/5/LEN*100+'%');
 let h='';for(let n=0;n*maj<=LEN+.001;n++){const t=n*maj;h+=`<i style="left:${t/LEN*100}%;${t>LEN-maj/2?'transform:translateX(-100%)':''}">${+t.toFixed(2)}s</i>`}lane.innerHTML=h}
-function seek(ev){ev.preventDefault();stop();key=null;const move=m=>{const b=$('ruler').lastElementChild.getBoundingClientRect();T=+Math.max(0,Math.min(LEN,(m.clientX-b.left)/b.width*LEN)).toFixed(3);render()};move(ev);onpointermove=move;onpointerup=onpointercancel=()=>{onpointermove=onpointerup=onpointercancel=null;timeline();props_()}}
+function seek(ev){ev.preventDefault();stop();key=null;const move=m=>{const b=$('ruler').lastElementChild.getBoundingClientRect();T=snapT((m.clientX-b.left)/b.width*LEN,m.altKey);render()};move(ev);onpointermove=move;onpointerup=onpointercancel=()=>{onpointermove=onpointerup=onpointercancel=null;timeline();props_()}}
 $('head').onpointerdown=$('ruler').lastElementChild.onpointerdown=seek;
 $('tl').addEventListener('wheel',ev=>{if(!ev.shiftKey)return;ev.preventDefault();const d=ev.deltaY||ev.deltaX;if(!d)return;
 const lane=$('ruler').lastElementChild,b=lane.getBoundingClientRect(),f=(ev.clientX-b.left)/b.width;
