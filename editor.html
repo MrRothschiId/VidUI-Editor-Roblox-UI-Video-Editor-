@@ -17,7 +17,7 @@ button,input,select,textarea{font:inherit;color:var(--ink);background:var(--pane
 button{cursor:pointer}
 header{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px;padding:8px 8px 0;background:var(--panel);border-bottom:1px solid var(--line)}
 header b{font-size:17px;margin-right:12px;align-self:center}
-header #usz{margin-left:auto}header #exp,header #usz{align-self:center;margin-bottom:4px}
+header #usz{margin-left:auto}header #exp,header #usz,header #sx{align-self:center;margin-bottom:4px}
 .go{background:var(--acc);border-color:var(--acc);color:#fff}
 #tabs{display:flex;gap:2px}
 #tabs button{border-radius:6px 6px 0 0;border-bottom:0;padding:5px 14px;background:var(--bg)}
@@ -120,7 +120,7 @@ input[type=checkbox]{width:auto}
 <button role="tab" id="t-des" data-tab="des" aria-selected="false" aria-controls="p-des">UI Designs</button>
 <button role="tab" id="t-plg" data-tab="plg" aria-selected="false" aria-controls="p-plg">Plugins</button>
 </div>
-<button id="usz" title="Match the canvas to your Part size in Studio">Change UI Size</button><button id="exp" class="go">Export Lua</button>
+<button id="usz" title="Match the canvas to your Part size in Studio">Change UI Size</button><button id="sx" title="Save this project and go back to the Home Page">Save and Exit</button><button id="exp" class="go">Export Lua</button>
 </header>
 <nav id="ribbon">
 <div id="p-obj" role="tabpanel" aria-labelledby="t-obj">
@@ -723,6 +723,7 @@ $('szr').onclick=()=>{$('szx').value=16;$('szy').value=9;szPrev()};
 $('szno').onclick=()=>$('sz').hidden=true;
 $('szok').onclick=()=>{RX=Math.max(.1,+$('szx').value||16);RY=Math.max(.1,+$('szy').value||9);PPS=Math.max(1,+$('szp').value||50);CW=Math.round(RX*PPS);stop();applySize();$('sz').hidden=true;all()};
 document.addEventListener('keydown',ev=>{if(ev.key=='Escape'){$('sz').hidden=true;if(!$('xw').hidden){$('xw').hidden=true;all()}}});
+$('sx').onclick=()=>{stop();try{localStorage.setItem('vidui-kf',JSON.stringify({els,LEN,CW,PPS,RX,RY}))}catch(x){alert('This project is too large to save in your browser, so it was not saved. Export the Lua first, or remove big images, then try again.');return}location.href='index.html'};
 applySize();
 all();
 </script>
