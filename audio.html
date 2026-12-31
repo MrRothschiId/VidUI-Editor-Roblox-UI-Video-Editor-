@@ -29,6 +29,7 @@ main{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:0;min-wid
 #ops{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 #ops label{display:flex;gap:6px;align-items:center;color:var(--dim);font-size:14px}
 #cv{display:block;flex:1;min-width:0;min-height:90px;width:100%;max-width:100%;background:var(--stage);border:1px solid var(--line);border-radius:6px;touch-action:none;cursor:text}
+#viz{display:block;flex:none;width:100%;max-width:100%;height:64px;background:var(--stage);border:1px solid var(--line);border-radius:6px}
 #info,#msg{margin:0;font-size:14px;color:var(--dim);min-height:20px}
 #tlw{background:var(--panel);border-top:1px solid var(--line);display:flex;flex-direction:column;min-height:0;min-width:0;max-width:100%;overflow:hidden}
 #tb{display:flex;gap:8px;align-items:center;padding:6px 12px;flex-wrap:wrap}
@@ -47,6 +48,7 @@ main{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:0;min-wid
 dialog{width:min(640px,94vw);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:16px}
 dialog::backdrop{background:#000a}
 dialog textarea{width:100%;height:300px;font:13px ui-monospace,Consolas,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:8px;resize:vertical}
+.kgrid{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;align-items:center;margin:10px 0}.kgrid kbd{justify-self:start;font:700 12px ui-monospace,Consolas,monospace;padding:3px 7px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;background:var(--bg);white-space:nowrap}
 @media(max-width:760px){main{grid-template-columns:1fr;grid-template-rows:150px minmax(0,1fr)}#side{border-right:0;border-bottom:1px solid var(--line)}}
 </style>
 </head>
@@ -55,7 +57,7 @@ dialog textarea{width:100%;height:300px;font:13px ui-monospace,Consolas,monospac
 <a class="b" href="index.html">Home</a><h1>AudioEditor</h1>
 <input id="nm" aria-label="Project name" maxlength="40">
 <span class="sp"></span>
-<button class="b" id="un">Undo</button><button class="b" id="xw">Export WAV</button><button class="b go" id="xl">Export Lua</button>
+<button class="b" id="sk" title="Keyboard shortcuts (?)">Shortcuts</button><button class="b" id="un" title="Ctrl+Z">Undo</button><button class="b" id="xw">Export WAV</button><button class="b go" id="xl">Export Lua</button>
 </header>
 <main>
 <div id="side">
@@ -64,21 +66,22 @@ dialog textarea{width:100%;height:300px;font:13px ui-monospace,Consolas,monospac
 </div>
 <section id="ed">
 <div id="ops">
-<button class="b" id="pv">Preview</button>
-<button class="b" data-op="trim">Trim to selection</button><button class="b" data-op="cut">Cut selection</button>
+<button class="b" id="pv" title="P">Preview</button>
+<button class="b" data-op="trim" title="T">Trim to selection</button><button class="b" data-op="cut" title="X">Cut selection</button>
 <button class="b" data-op="fin">Fade in</button><button class="b" data-op="fout">Fade out</button>
 <button class="b" data-op="sil">Silence</button><button class="b" data-op="rev">Reverse</button><button class="b" data-op="norm">Normalize</button>
 <label>Gain <input id="gn" type="range" min="0" max="300" value="100"><span id="gv">100%</span></label><button class="b" data-op="gain">Apply gain</button>
 <button class="b" id="cw">Download clip WAV</button>
 </div>
 <canvas id="cv" aria-label="Waveform. Drag to select a part of the clip."></canvas>
+<canvas id="viz" aria-label="Live audio visualizer"></canvas>
 <p id="info"></p><p id="msg" role="status"></p>
 </section>
 </main>
 <div id="tlw">
 <div id="tb">
-<button class="b go" id="pl">Play</button><button class="b" id="stp">Stop</button><span id="tm">0:00.000</span>
-<button class="b" id="add">Add clip at playhead</button>
+<button class="b go" id="pl" title="Space">Play</button><button class="b" id="stp" title="Home or 0">Stop</button><span id="tm">0:00.000</span>
+<button class="b" id="add" title="A">Add clip at playhead</button>
 <span class="sp"></span>
 <label>Item volume <input id="vol" type="range" min="0" max="2" step=".05" value="1"></label>
 </div>
@@ -90,11 +93,26 @@ dialog textarea{width:100%;height:300px;font:13px ui-monospace,Consolas,monospac
 <p class="dim" style="margin:0 0 10px">Download each clip as WAV, upload it to Roblox, then paste the asset IDs into the IDS table.</p>
 <textarea id="lua" readonly aria-label="Lua script"></textarea>
 <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="b" id="cp">Copy</button><button class="b" id="dl2">Download .lua</button><button class="b" id="cl">Close</button></div></dialog>
+<dialog id="sdlg"><h2 style="margin:0 0 6px;font-size:18px">Keyboard shortcuts</h2>
+<div class="kgrid">
+<kbd>Space</kbd><span>Play / pause timeline</span>
+<kbd>P</kbd><span>Preview clip or waveform selection</span>
+<kbd>Home</kbd> / <kbd>0</kbd><span>Stop and jump to start (0:00)</span>
+<kbd>←</kbd> / <kbd>→</kbd><span>Nudge playhead 0.5 s (hold <kbd>Shift</kbd> for 2 s)</span>
+<kbd>A</kbd><span>Add selected clip at playhead</span>
+<kbd>T</kbd><span>Trim clip to waveform selection</span>
+<kbd>X</kbd><span>Cut waveform selection</span>
+<kbd>Ctrl+Z</kbd><span>Undo last clip edit</span>
+<kbd>Delete</kbd> / <kbd>Backspace</kbd><span>Remove selected item from timeline</span>
+<kbd>Esc</kbd><span>Clear selection / stop preview</span>
+<kbd>?</kbd><span>Show or hide this shortcuts list</span>
+</div>
+<div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="b go" id="scl">Close</button></div></dialog>
 <script>
 const $=i=>document.getElementById(i),P=new URLSearchParams(location.search).get('p')||'local',PPS=60,TH=44,NT=4;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
 const S={name:'Audio project',clips:[],items:[]};
-let cid=null,sel=null,sit=null,trk=0,head=0,uid=1,ac=null,srcs=[],t0=0,from=0,playing=false,tm,pc=null;
+let cid=null,sel=null,sit=null,trk=0,head=0,uid=1,ac=null,srcs=[],t0=0,from=0,playing=false,tm,pc=null,an=null,anData=null,vraf=0,peaks=[];
 const cur=()=>S.clips.find(k=>k.id===cid),clipOf=it=>S.clips.find(k=>k.id===it.clip);
 const len=k=>k.ch[0].length,dur=k=>len(k)/k.sr;
 const end=()=>S.items.reduce((m,it)=>{const k=clipOf(it);return k?Math.max(m,it.start+dur(k)):m},0);
@@ -127,7 +145,27 @@ $('cv').onpointerdown=e=>{const k=cur();if(!k)return;const c=$('cv'),n=len(k),po
 sel=[pos(e),pos(e)];c.setPointerCapture(e.pointerId);
 c.onpointermove=ev=>{sel[1]=pos(ev);draw();info()};
 c.onpointerup=()=>{c.onpointermove=c.onpointerup=null;if(Math.abs(sel[1]-sel[0])<2)sel=null;draw();info()}};
-onresize=draw;
+function drawViz(){
+const c=$('viz');if(!c)return;
+const r=devicePixelRatio||1,cw=Math.max(1,Math.floor(c.getBoundingClientRect().width)),ch=Math.max(1,Math.floor(c.getBoundingClientRect().height));
+const w=c.width=Math.floor(cw*r),h=c.height=Math.floor(ch*r),x=c.getContext('2d'),cs=getComputedStyle(document.documentElement);
+x.clearRect(0,0,w,h);
+const bars=48,gap=2*r,bw=Math.max(1,(w-gap*(bars+1))/bars);
+if(an&&anData)an.getByteFrequencyData(anData);
+const acc=cs.getPropertyValue('--acc').trim()||'#00a2ff',dim=cs.getPropertyValue('--line').trim()||'#666';
+for(let i=0;i<bars;i++){
+const v=an&&anData?anData[Math.min(anData.length-1,Math.floor(i/bars*(anData.length*0.8)))]/255:0;
+const bh=Math.max(3*r,v*(h-8*r));
+peaks[i]=Math.max(bh,(peaks[i]||0)-1.8*r);
+const bx=gap+i*(bw+gap);
+x.fillStyle=v>0.02?acc:dim;
+x.fillRect(bx,h-bh-2*r,bw,bh);
+if(peaks[i]>5*r){x.fillStyle=acc;x.globalAlpha=0.55;x.fillRect(bx,h-peaks[i]-4*r,bw,2*r);x.globalAlpha=1}
+}}
+function vizLoop(){if(!an){drawViz();vraf=0;return}drawViz();vraf=requestAnimationFrame(vizLoop)}
+function startViz(node){an=node;an.fftSize=128;an.smoothingTimeConstant=0.78;anData=new Uint8Array(an.frequencyBinCount);if(!vraf)vraf=requestAnimationFrame(vizLoop)}
+function stopViz(){an=null;anData=null;if(vraf){cancelAnimationFrame(vraf);vraf=0}peaks=[];drawViz()}
+onresize=()=>{draw();drawViz()};
 $('list').onclick=e=>{const x=e.target.closest('[data-x]'),c=e.target.closest('[data-id]');
 if(x){const id=+x.dataset.x;S.clips=S.clips.filter(k=>k.id!==id);S.items=S.items.filter(i=>i.clip!==id);if(cid===id)cid=S.clips[0]?.id??null;sit=null;sel=null;lib();draw();tl();save()}
 else if(c){cid=+c.dataset.id;sel=null;lib();draw()}};
@@ -155,9 +193,9 @@ function undo(){const k=cur();if(!k||!k.undo?.length)return msg('Nothing to undo
 $('ops').onclick=e=>{const o=e.target.dataset.op;if(o)edit(o)};
 $('gn').oninput=()=>{$('gv').textContent=$('gn').value+'%'};
 $('un').onclick=undo;
-function stopPv(){try{pc&&pc.close()}catch(e){}pc=null}
+function stopPv(){try{pc&&pc.close()}catch(e){}pc=null;if(!playing)stopViz()}
 $('pv').onclick=()=>{if(pc)return stopPv();const k=cur();if(!k)return msg('Import a clip first.');const [a,b]=rng(k);
-pc=new AudioContext();const s=pc.createBufferSource();s.buffer=mk(pc,k,a,b);s.connect(pc.destination);s.start();s.onended=stopPv};
+stop();pc=new AudioContext();const s=pc.createBufferSource(),va=pc.createAnalyser();s.buffer=mk(pc,k,a,b);s.connect(va).connect(pc.destination);startViz(va);s.start();s.onended=stopPv};
 /* timeline */
 function tl(){const W=Math.max(10,Math.ceil(end())+4)*PPS;let h='';
 for(let t=0;t<W/PPS;t++)h+=`<span class="tk" style="left:${t*PPS}px">${t}s</span>`;
@@ -178,10 +216,11 @@ tl()};
 $('add').onclick=()=>{if(!cur())return msg('Import a clip first.');const it={id:uid++,clip:cid,track:trk,start:head,vol:1};S.items.push(it);sit=it.id;msg('');tl();save()};
 $('vol').oninput=()=>{const o=S.items.find(i=>i.id===sit);if(o){o.vol=+$('vol').value;save()}};
 /* playback */
-function stop(){srcs.forEach(s=>{try{s.stop()}catch(e){}});srcs=[];try{ac&&ac.close()}catch(e){}ac=null;playing=false;$('pl').textContent='Play'}
-function play(){stop();ac=new AudioContext();from=head;
+function stop(){srcs.forEach(s=>{try{s.stop()}catch(e){}});srcs=[];try{ac&&ac.close()}catch(e){}ac=null;playing=false;$('pl').textContent='Play';if(!pc)stopViz()}
+function play(){stopPv();stop();ac=new AudioContext();from=head;
+const va=ac.createAnalyser();va.connect(ac.destination);startViz(va);
 for(const it of S.items){const k=clipOf(it);if(!k||it.start+dur(k)<=from)continue;
-const s=ac.createBufferSource(),g=ac.createGain();s.buffer=mk(ac,k);g.gain.value=it.vol;s.connect(g).connect(ac.destination);
+const s=ac.createBufferSource(),g=ac.createGain();s.buffer=mk(ac,k);g.gain.value=it.vol;s.connect(g).connect(va);
 s.start(ac.currentTime+Math.max(0,it.start-from),Math.max(0,from-it.start));srcs.push(s)}
 t0=ac.currentTime;playing=true;$('pl').textContent='Pause';tick()}
 function tick(){if(!playing)return;head=from+ac.currentTime-t0;if(head>=end()){const e=end();stop();head=e;ph();return}ph();requestAnimationFrame(tick)}
@@ -230,14 +269,27 @@ $('cp').onclick=async()=>{try{await navigator.clipboard.writeText($('lua').value
 $('dl2').onclick=()=>dl(new Blob([$('lua').value],{type:'text/plain'}),S.name+'.lua');
 $('cl').onclick=()=>$('dlg').close();
 $('nm').oninput=()=>{S.name=$('nm').value.trim()||'Audio project';save()};
+$('sk').onclick=()=>$('sdlg').showModal();
+$('scl').onclick=()=>$('sdlg').close();
+$('sdlg').onclick=e=>{if(e.target===$('sdlg'))$('sdlg').close()};
 addEventListener('keydown',e=>{const t=e.target;if(/INPUT|TEXTAREA/.test(t.tagName)&&t.type!=='range')return;
-if(e.code==='Space'){e.preventDefault();t.blur?.();playing?stop():play()}
-else if((e.key==='Delete'||e.key==='Backspace')&&sit){S.items=S.items.filter(i=>i.id!==sit);sit=null;tl();save()}
-else if(e.key==='z'&&(e.ctrlKey||e.metaKey)){e.preventDefault();undo()}});
+const k=e.key.toLowerCase();
+if(e.key==='?'){e.preventDefault();$('sdlg').open?$('sdlg').close():$('sdlg').showModal()}
+else if(e.key==='Escape'){if($('sdlg').open)$('sdlg').close();else if($('dlg').open)$('dlg').close();else if(pc)stopPv();else if(sel){sel=null;draw();info()}else if(sit){sit=null;tl()}}
+else if(e.code==='Space'){e.preventDefault();t.blur?.();playing?stop():play()}
+else if((e.key==='Delete'||e.key==='Backspace')&&sit){e.preventDefault();S.items=S.items.filter(i=>i.id!==sit);sit=null;tl();save()}
+else if(k==='z'&&(e.ctrlKey||e.metaKey)){e.preventDefault();undo()}
+else if(!e.ctrlKey&&!e.metaKey&&!e.altKey){
+if(k==='p'){e.preventDefault();$('pv').click()}
+else if(e.key==='Home'||e.key==='0'){e.preventDefault();stop();head=0;ph()}
+else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();const d=(e.key==='ArrowRight'?1:-1)*(e.shiftKey?2:0.5);head=Math.max(0,head+d);ph();if(playing)play()}
+else if(k==='a'){e.preventDefault();$('add').click()}
+else if(k==='t'){e.preventDefault();edit('trim')}
+else if(k==='x'){e.preventDefault();edit('cut')}}});
 /* load */
 (async()=>{try{S.name=JSON.parse(localStorage.getItem('vidui-index')).find(x=>x.id===P).name}catch(e){}
 try{const d=await idbGet(P);if(d){Object.assign(S,d);uid=1+Math.max(0,...S.clips.map(k=>k.id),...S.items.map(i=>i.id));cid=S.clips[0]?.id??null}}catch(e){msg('Saved audio could not be loaded.')}
-$('nm').value=S.name;lib();draw();tl()})();
+$('nm').value=S.name;lib();draw();drawViz();tl()})();
 </script>
 </body>
 </html>
