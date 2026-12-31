@@ -93,7 +93,7 @@ dialog h2{color:var(--ink);font-size:18px}
 <div class="opts">
 <button class="opt" id="o-anim"><span class="ic" aria-hidden="true">🎞️</span><span><b>UIAnimation</b><small>Animate Roblox UI with keyframes and export Lua.</small></span></button>
 <button class="opt" aria-disabled="true"><span class="ic" aria-hidden="true">▶️</span><span><b>UIPlayTest</b><small>Test your UI the way a player sees it.</small></span><span class="soon">Coming soon</span></button>
-<button class="opt" aria-disabled="true"><span class="ic" aria-hidden="true">🎵</span><span><b>AudioEditor</b><small>Edit audio to go with your animations.</small></span><span class="soon">Coming soon</span></button>
+<button class="opt" id="o-audio"><span class="ic" aria-hidden="true">🎵</span><span><b>AudioEditor</b><small>Edit audio to go with your animations.</small></span></button>
 </div>
 <div class="acts" style="justify-content:flex-end"><button class="btn" id="dno">Cancel</button></div>
 </dialog>
@@ -106,21 +106,22 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
 /* move a project saved by the older single-project version into the list */
 (function(){try{if(localStorage.getItem(IK)!==null)return;const raw=localStorage.getItem('vidui-kf'),d=raw&&JSON.parse(raw);
 if(d&&d.els&&d.els.length){const id=newId();localStorage.setItem(DK(id),raw);put([{id,name:'Project 1',type:'UIAnimation',updated:Date.now(),layers:d.els.length,len:d.LEN||3}]);localStorage.removeItem('vidui-kf')}}catch(e){}})();
-function create(){const l=load();let n=l.length+1;while(l.some(p=>p.name==='Project '+n))n++;const id=newId();
-try{localStorage.setItem(DK(id),JSON.stringify({els:[],LEN:3,CW:960,PPS:50,RX:16,RY:9}));l.push({id,name:'Project '+n,type:'UIAnimation',updated:Date.now(),layers:0,len:3});put(l)}
+function create(type='UIAnimation'){const l=load();let n=l.length+1;while(l.some(p=>p.name==='Project '+n))n++;const id=newId(),isAudio=type==='AudioEditor';
+try{if(!isAudio)localStorage.setItem(DK(id),JSON.stringify({els:[],LEN:3,CW:960,PPS:50,RX:16,RY:9}));l.push({id,name:'Project '+n,type,updated:Date.now(),layers:0,len:isAudio?0:3});put(l)}
 catch(e){alert('Could not create the project because your browser storage is full.');return}
-location.href='editor.html?p='+id}
+location.href=(isAudio?'audio.html':'editor.html')+'?p='+id}
 function show(){const l=load().sort((a,b)=>b.updated-a.updated);$('empty').hidden=l.length>0;
-$('list').innerHTML=l.map(p=>`<div class="card"><span class="tag">${esc(p.type)}</span><h3>${esc(p.name)}</h3><p>${p.layers} layer${p.layers==1?'':'s'}, ${p.len} s long<br>Edited ${new Date(p.updated).toLocaleDateString()}</p><div class="acts"><a class="btn go" href="editor.html?p=${esc(p.id)}">Open</a><button class="btn" data-a="ren" data-id="${esc(p.id)}">Rename</button><button class="btn bad" data-a="del" data-id="${esc(p.id)}">Delete</button></div></div>`).join('')}
+$('list').innerHTML=l.map(p=>{const isA=p.type==='AudioEditor',unit=isA?'clip':'layer',href=(isA?'audio.html':'editor.html')+'?p='+esc(p.id);return `<div class="card"><span class="tag">${esc(p.type)}</span><h3>${esc(p.name)}</h3><p>${p.layers} ${unit}${p.layers==1?'':'s'}, ${p.len} s long<br>Edited ${new Date(p.updated).toLocaleDateString()}</p><div class="acts"><a class="btn go" href="${href}">Open</a><button class="btn" data-a="ren" data-id="${esc(p.id)}">Rename</button><button class="btn bad" data-a="del" data-id="${esc(p.id)}">Delete</button></div></div>`}).join('')}
 $('list').onclick=ev=>{const b=ev.target.closest('[data-a]');if(!b)return;const l=load(),p=l.find(x=>x.id===b.dataset.id);if(!p)return;
 if(b.dataset.a=='ren'){const v=(prompt('Project name',p.name)||'').trim().slice(0,40);if(v){p.name=v;put(l)}}
-else if(confirm('Delete "'+p.name+'"? This cannot be undone.')){localStorage.removeItem(DK(p.id));put(l.filter(x=>x!==p))}
+else if(confirm('Delete "'+p.name+'"? This cannot be undone.')){if(p.type==='AudioEditor'){try{const q=indexedDB.open('vidui-audio',1);q.onsuccess=()=>{try{q.result.transaction('p','readwrite').objectStore('p').delete(p.id)}catch(e){}}}catch(e){}}else localStorage.removeItem(DK(p.id));put(l.filter(x=>x!==p))}
 show()};
 const ask=()=>$('dlg').showModal();
 $('create').onclick=ask;$('navnew').onclick=ev=>{ev.preventDefault();ask()};
 $('dno').onclick=()=>$('dlg').close();
 $('dlg').onclick=ev=>{if(ev.target===$('dlg'))$('dlg').close()};
-$('o-anim').onclick=create;
+$('o-anim').onclick=()=>create('UIAnimation');
+$('o-audio').onclick=()=>create('AudioEditor');
 show();
 </script>
 </body>
