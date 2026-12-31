@@ -9,7 +9,8 @@
 :root{color-scheme:light;--bg:#e6e6e6;--panel:#fff;--ink:#222;--dim:#666;--line:#c4c4c4;--acc:#0074bd;--stage:#cfd3d8;--wave:#0074bd;--sel:#0074bd55;--bad:#c62828}
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#1f1f1f;--panel:#2e2e2e;--ink:#ddd;--dim:#999;--line:#444;--acc:#00a2ff;--stage:#171717;--wave:#00a2ff;--sel:#00a2ff55;--bad:#ff6b6b}}
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) 262px;background:var(--bg);color:var(--ink);font:15px 'Source Sans 3',sans-serif;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+html,body{max-width:100%;overflow-x:hidden}
+body{margin:0;width:100%;height:100vh;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) 262px;background:var(--bg);color:var(--ink);font:15px 'Source Sans 3',sans-serif;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
 button,input{font:inherit;color:var(--ink)}
 .b{padding:6px 12px;border-radius:4px;border:1px solid var(--line);background:var(--panel);font-weight:700;font-size:14px;text-decoration:none;cursor:pointer;white-space:nowrap}
 .b:hover{border-color:var(--acc)}.b.go{background:var(--acc);border-color:var(--acc);color:#fff}
@@ -18,22 +19,22 @@ button,input{font:inherit;color:var(--ink)}
 header{display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
 header h1{font:700 17px Montserrat,sans-serif;margin:0 6px 0 4px}
 #nm{border:1px solid var(--line);background:var(--bg);border-radius:4px;padding:5px 8px;width:180px}
-main{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:0}
+main{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:0;min-width:0;max-width:100%}
 #side{background:var(--panel);border-right:1px solid var(--line);padding:10px;overflow:auto;display:flex;flex-direction:column;gap:8px}
 .clip{position:relative;border:1px solid var(--line);border-radius:4px;padding:7px 28px 7px 9px;cursor:pointer;background:var(--bg)}
 .clip.on{border-color:var(--acc);box-shadow:inset 3px 0 0 var(--acc)}
 .clip b{display:block;overflow-wrap:anywhere}.clip small{color:var(--dim)}
 .x{position:absolute;right:4px;top:4px;border:0;background:none;color:var(--dim);cursor:pointer;padding:2px 6px}.x:hover{color:var(--bad)}
-#ed{padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0}
+#ed{padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0;overflow:hidden}
 #ops{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 #ops label{display:flex;gap:6px;align-items:center;color:var(--dim);font-size:14px}
-#cv{flex:1;min-height:90px;width:100%;background:var(--stage);border:1px solid var(--line);border-radius:6px;touch-action:none;cursor:text}
+#cv{display:block;flex:1;min-width:0;min-height:90px;width:100%;max-width:100%;background:var(--stage);border:1px solid var(--line);border-radius:6px;touch-action:none;cursor:text}
 #info,#msg{margin:0;font-size:14px;color:var(--dim);min-height:20px}
-#tlw{background:var(--panel);border-top:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+#tlw{background:var(--panel);border-top:1px solid var(--line);display:flex;flex-direction:column;min-height:0;min-width:0;max-width:100%;overflow:hidden}
 #tb{display:flex;gap:8px;align-items:center;padding:6px 12px;flex-wrap:wrap}
 #tm{font:700 15px ui-monospace,Consolas,monospace;min-width:84px}
 #tb label{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--dim)}
-#sc{flex:1;overflow:auto;border-top:1px solid var(--line)}
+#sc{flex:1;min-width:0;width:100%;overflow:auto;border-top:1px solid var(--line)}
 #stage{position:relative;min-width:100%}
 #ruler{height:22px;position:relative;cursor:ew-resize;border-bottom:1px solid var(--line);background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 60px)}
 .tk{position:absolute;top:3px;padding-left:4px;font-size:11px;color:var(--dim);pointer-events:none}
@@ -115,7 +116,7 @@ function lib(){const k=cur();
 $('list').innerHTML=S.clips.map(c=>`<div class="clip${c.id===cid?' on':''}" data-id="${c.id}"><b>${esc(c.name)}</b><small>${dur(c).toFixed(2)} s</small><button class="x" data-x="${c.id}" aria-label="Remove ${esc(c.name)}">✕</button></div>`).join('')||'<p class="dim">No clips yet. Import an audio file to start.</p>';info()}
 function info(){const k=cur();if(!k){$('info').textContent='';return}const [a,b]=rng(k);
 $('info').textContent=`${k.name}: ${dur(k).toFixed(3)} s, ${k.ch.length} channel${k.ch.length>1?'s':''}`+(sel?`. Selection ${(a/k.sr).toFixed(3)} to ${(b/k.sr).toFixed(3)} s`:'. Drag on the waveform to select a part.')}
-function draw(){const c=$('cv'),r=devicePixelRatio||1,w=c.width=Math.max(1,c.clientWidth*r),h=c.height=Math.max(1,c.clientHeight*r),x=c.getContext('2d'),cs=getComputedStyle(document.documentElement),k=cur();
+function draw(){const c=$('cv'),r=devicePixelRatio||1,cw=Math.max(1,Math.floor(c.getBoundingClientRect().width)),ch=Math.max(1,Math.floor(c.getBoundingClientRect().height)),w=c.width=Math.floor(cw*r),h=c.height=Math.floor(ch*r),x=c.getContext('2d'),cs=getComputedStyle(document.documentElement),k=cur();
 if(!k){x.fillStyle=cs.getPropertyValue('--dim');x.font=`${15*r}px sans-serif`;x.textAlign='center';x.fillText('Import audio to see its waveform',w/2,h/2);return}
 const n=len(k),spp=n/w;x.fillStyle=cs.getPropertyValue('--wave');
 for(let i=0;i<w;i++){let mn=0,mx=0;const a=Math.floor(i*spp),b=Math.max(a+1,Math.floor((i+1)*spp)),st=Math.max(1,(b-a)>>5);
