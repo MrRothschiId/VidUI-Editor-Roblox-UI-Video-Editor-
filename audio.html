@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VidUI AudioEditor</title>
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;700&family=Montserrat:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#e6e6e6;--panel:#fff;--ink:#222;--dim:#666;--line:#c4c4c4;--acc:#0074bd;--stage:#cfd3d8;--wave:#0074bd;--sel:#0074bd55;--bad:#c62828}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#1f1f1f;--panel:#2e2e2e;--ink:#ddd;--dim:#999;--line:#444;--acc:#00a2ff;--stage:#171717;--wave:#00a2ff;--sel:#00a2ff55;--bad:#ff6b6b}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) 262px;background:var(--bg);color:var(--ink);font:15px 'Source Sans 3',sans-serif;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+button,input{font:inherit;color:var(--ink)}
+.b{padding:6px 12px;border-radius:4px;border:1px solid var(--line);background:var(--panel);font-weight:700;font-size:14px;text-decoration:none;cursor:pointer;white-space:nowrap}
+.b:hover{border-color:var(--acc)}.b.go{background:var(--acc);border-color:var(--acc);color:#fff}
+.b:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.sp{flex:1}.dim{color:var(--dim)}
+header{display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font:700 17px Montserrat,sans-serif;margin:0 6px 0 4px}
+#nm{border:1px solid var(--line);background:var(--bg);border-radius:4px;padding:5px 8px;width:180px}
+main{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:0}
+#side{background:var(--panel);border-right:1px solid var(--line);padding:10px;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.clip{position:relative;border:1px solid var(--line);border-radius:4px;padding:7px 28px 7px 9px;cursor:pointer;background:var(--bg)}
+.clip.on{border-color:var(--acc);box-shadow:inset 3px 0 0 var(--acc)}
+.clip b{display:block;overflow-wrap:anywhere}.clip small{color:var(--dim)}
+.x{position:absolute;right:4px;top:4px;border:0;background:none;color:var(--dim);cursor:pointer;padding:2px 6px}.x:hover{color:var(--bad)}
+#ed{padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0}
+#ops{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+#ops label{display:flex;gap:6px;align-items:center;color:var(--dim);font-size:14px}
+#cv{flex:1;min-height:90px;width:100%;background:var(--stage);border:1px solid var(--line);border-radius:6px;touch-action:none;cursor:text}
+#info,#msg{margin:0;font-size:14px;color:var(--dim);min-height:20px}
+#tlw{background:var(--panel);border-top:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+#tb{display:flex;gap:8px;align-items:center;padding:6px 12px;flex-wrap:wrap}
+#tm{font:700 15px ui-monospace,Consolas,monospace;min-width:84px}
+#tb label{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--dim)}
+#sc{flex:1;overflow:auto;border-top:1px solid var(--line)}
+#stage{position:relative;min-width:100%}
+#ruler{height:22px;position:relative;cursor:ew-resize;border-bottom:1px solid var(--line);background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 60px)}
+.tk{position:absolute;top:3px;padding-left:4px;font-size:11px;color:var(--dim);pointer-events:none}
+.row{position:relative;height:44px;border-bottom:1px solid var(--line)}
+.row.on{background:var(--bg)}
+.row::before{content:attr(data-l);position:sticky;left:0;display:inline-block;padding:2px 8px;font-size:12px;color:var(--dim);background:inherit;z-index:2}
+.it{position:absolute;top:7px;height:30px;border-radius:4px;background:var(--acc);color:#fff;padding:5px 8px;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:grab;touch-action:none;opacity:.85}
+.it.on{opacity:1;outline:2px solid var(--ink)}
+#ph{position:absolute;top:0;bottom:0;width:2px;background:#ff5d7a;pointer-events:none;z-index:3}
+dialog{width:min(640px,94vw);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:16px}
+dialog::backdrop{background:#000a}
+dialog textarea{width:100%;height:300px;font:13px ui-monospace,Consolas,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:8px;resize:vertical}
+@media(max-width:760px){main{grid-template-columns:1fr;grid-template-rows:150px minmax(0,1fr)}#side{border-right:0;border-bottom:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<header>
+<a class="b" href="index.html">Home</a><h1>AudioEditor</h1>
+<input id="nm" aria-label="Project name" maxlength="40">
+<span class="sp"></span>
+<button class="b" id="un">Undo</button><button class="b" id="xw">Export WAV</button><button class="b go" id="xl">Export Lua</button>
+</header>
+<main>
+<div id="side">
+<label class="b go" style="text-align:center">Import audio<input id="imp" type="file" accept="audio/*" multiple hidden></label>
+<div id="list"></div>
+</div>
+<section id="ed">
+<div id="ops">
+<button class="b" id="pv">Preview</button>
+<button class="b" data-op="trim">Trim to selection</button><button class="b" data-op="cut">Cut selection</button>
+<button class="b" data-op="fin">Fade in</button><button class="b" data-op="fout">Fade out</button>
+<button class="b" data-op="sil">Silence</button><button class="b" data-op="rev">Reverse</button><button class="b" data-op="norm">Normalize</button>
+<label>Gain <input id="gn" type="range" min="0" max="300" value="100"><span id="gv">100%</span></label><button class="b" data-op="gain">Apply gain</button>
+<button class="b" id="cw">Download clip WAV</button>
+</div>
+<canvas id="cv" aria-label="Waveform. Drag to select a part of the clip."></canvas>
+<p id="info"></p><p id="msg" role="status"></p>
+</section>
+</main>
+<div id="tlw">
+<div id="tb">
+<button class="b go" id="pl">Play</button><button class="b" id="stp">Stop</button><span id="tm">0:00.000</span>
+<button class="b" id="add">Add clip at playhead</button>
+<span class="sp"></span>
+<label>Item volume <input id="vol" type="range" min="0" max="2" step=".05" value="1"></label>
+</div>
+<div id="sc"><div id="stage"><div id="ruler"></div>
+<div class="row" id="r0" data-t="0" data-l="Track 1"></div><div class="row" id="r1" data-t="1" data-l="Track 2"></div><div class="row" id="r2" data-t="2" data-l="Track 3"></div><div class="row" id="r3" data-t="3" data-l="Track 4"></div>
+<div id="ph"></div></div></div>
+</div>
+<dialog id="dlg"><h2 style="margin:0 0 6px;font-size:18px">Roblox Lua</h2>
+<p class="dim" style="margin:0 0 10px">Download each clip as WAV, upload it to Roblox, then paste the asset IDs into the IDS table.</p>
+<textarea id="lua" readonly aria-label="Lua script"></textarea>
+<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="b" id="cp">Copy</button><button class="b" id="dl2">Download .lua</button><button class="b" id="cl">Close</button></div></dialog>
+<script>
+const $=i=>document.getElementById(i),P=new URLSearchParams(location.search).get('p')||'local',PPS=60,TH=44,NT=4;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
+const S={name:'Audio project',clips:[],items:[]};
+let cid=null,sel=null,sit=null,trk=0,head=0,uid=1,ac=null,srcs=[],t0=0,from=0,playing=false,tm,pc=null;
+const cur=()=>S.clips.find(k=>k.id===cid),clipOf=it=>S.clips.find(k=>k.id===it.clip);
+const len=k=>k.ch[0].length,dur=k=>len(k)/k.sr;
+const end=()=>S.items.reduce((m,it)=>{const k=clipOf(it);return k?Math.max(m,it.start+dur(k)):m},0);
+const fmt=t=>{const m=Math.floor(t/60);return m+':'+(t-m*60).toFixed(3).padStart(6,'0')};
+const msg=t=>{$('msg').textContent=t};
+const rng=k=>sel?[Math.min(sel[0],sel[1]),Math.max(sel[0],sel[1])]:[0,len(k)];
+const mk=(c,k,a=0,b=len(k))=>{const f=c.createBuffer(k.ch.length,b-a,k.sr);k.ch.forEach((x,i)=>f.copyToChannel(x.subarray(a,b),i));return f};
+/* storage: audio in IndexedDB, project entry in the home list */
+const db=new Promise((ok,no)=>{const r=indexedDB.open('vidui-audio',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const idbGet=async k=>{const d=await db;return new Promise(r=>{const q=d.transaction('p').objectStore('p').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r()})};
+const idbPut=async(k,v)=>{const d=await db;return new Promise((ok,no)=>{const t=d.transaction('p','readwrite');t.objectStore('p').put(v,k);t.oncomplete=ok;t.onerror=()=>no(t.error)})};
+function save(){clearTimeout(tm);tm=setTimeout(async()=>{try{
+await idbPut(P,{name:S.name,clips:S.clips.map(({id,name,sr,ch})=>({id,name,sr,ch})),items:S.items});
+const l=JSON.parse(localStorage.getItem('vidui-index')||'[]'),p=l.find(x=>x.id===P);
+if(p){p.name=S.name;p.layers=S.items.length;p.len=Math.ceil(end());p.updated=Date.now();localStorage.setItem('vidui-index',JSON.stringify(l))}
+}catch(e){msg('Could not save. Browser storage may be full or blocked.')}},400)}
+/* clip library and waveform */
+function lib(){const k=cur();
+$('list').innerHTML=S.clips.map(c=>`<div class="clip${c.id===cid?' on':''}" data-id="${c.id}"><b>${esc(c.name)}</b><small>${dur(c).toFixed(2)} s</small><button class="x" data-x="${c.id}" aria-label="Remove ${esc(c.name)}">✕</button></div>`).join('')||'<p class="dim">No clips yet. Import an audio file to start.</p>';info()}
+function info(){const k=cur();if(!k){$('info').textContent='';return}const [a,b]=rng(k);
+$('info').textContent=`${k.name}: ${dur(k).toFixed(3)} s, ${k.ch.length} channel${k.ch.length>1?'s':''}`+(sel?`. Selection ${(a/k.sr).toFixed(3)} to ${(b/k.sr).toFixed(3)} s`:'. Drag on the waveform to select a part.')}
+function draw(){const c=$('cv'),r=devicePixelRatio||1,w=c.width=Math.max(1,c.clientWidth*r),h=c.height=Math.max(1,c.clientHeight*r),x=c.getContext('2d'),cs=getComputedStyle(document.documentElement),k=cur();
+if(!k){x.fillStyle=cs.getPropertyValue('--dim');x.font=`${15*r}px sans-serif`;x.textAlign='center';x.fillText('Import audio to see its waveform',w/2,h/2);return}
+const n=len(k),spp=n/w;x.fillStyle=cs.getPropertyValue('--wave');
+for(let i=0;i<w;i++){let mn=0,mx=0;const a=Math.floor(i*spp),b=Math.max(a+1,Math.floor((i+1)*spp)),st=Math.max(1,(b-a)>>5);
+for(const ch of k.ch)for(let j=a;j<b;j+=st){const v=ch[j];if(v<mn)mn=v;if(v>mx)mx=v}
+x.fillRect(i,(1-Math.min(1,mx))*h/2,1,Math.max(1,(mx-mn)*h/2))}
+if(sel){const [a,b]=rng(k);x.fillStyle=cs.getPropertyValue('--sel');x.fillRect(a/n*w,0,Math.max(1,(b-a)/n*w),h)}}
+$('cv').onpointerdown=e=>{const k=cur();if(!k)return;const c=$('cv'),n=len(k),pos=ev=>Math.round(Math.min(1,Math.max(0,(ev.clientX-c.getBoundingClientRect().left)/c.clientWidth))*n);
+sel=[pos(e),pos(e)];c.setPointerCapture(e.pointerId);
+c.onpointermove=ev=>{sel[1]=pos(ev);draw();info()};
+c.onpointerup=()=>{c.onpointermove=c.onpointerup=null;if(Math.abs(sel[1]-sel[0])<2)sel=null;draw();info()}};
+onresize=draw;
+$('list').onclick=e=>{const x=e.target.closest('[data-x]'),c=e.target.closest('[data-id]');
+if(x){const id=+x.dataset.x;S.clips=S.clips.filter(k=>k.id!==id);S.items=S.items.filter(i=>i.clip!==id);if(cid===id)cid=S.clips[0]?.id??null;sit=null;sel=null;lib();draw();tl();save()}
+else if(c){cid=+c.dataset.id;sel=null;lib();draw()}};
+$('imp').onchange=async e=>{const oc=new OfflineAudioContext(1,1,44100);
+for(const f of e.target.files){try{const b=await oc.decodeAudioData(await f.arrayBuffer());
+const base=f.name.replace(/\.[^.]+$/,'');let nm=base,i=2;while(S.clips.some(k=>k.name===nm))nm=base+' '+i++;
+const k={id:uid++,name:nm,sr:b.sampleRate,ch:Array.from({length:Math.min(2,b.numberOfChannels)},(_,j)=>b.getChannelData(j).slice())};
+S.clips.push(k);cid=k.id}catch(x){msg('Could not read '+f.name+'. Try a WAV, MP3 or OGG file.')}}
+e.target.value='';sel=null;lib();draw();save()};
+/* clip editing */
+const OPS={trim:(k,a,b)=>{k.ch=k.ch.map(x=>x.slice(a,b))},
+cut:(k,a,b)=>{k.ch=k.ch.map(x=>{const y=new Float32Array(x.length-(b-a));y.set(x.subarray(0,a));y.set(x.subarray(b),a);return y})},
+fin:(k,a,b)=>k.ch.forEach(x=>{for(let i=a;i<b;i++)x[i]*=(i-a)/(b-a)}),
+fout:(k,a,b)=>k.ch.forEach(x=>{for(let i=a;i<b;i++)x[i]*=(b-i)/(b-a)}),
+sil:(k,a,b)=>k.ch.forEach(x=>x.fill(0,a,b)),
+rev:(k,a,b)=>k.ch.forEach(x=>x.subarray(a,b).reverse()),
+norm:(k,a,b)=>{let m=0;k.ch.forEach(x=>{for(let i=a;i<b;i++)m=Math.max(m,Math.abs(x[i]))});if(m)k.ch.forEach(x=>{for(let i=a;i<b;i++)x[i]*=.98/m})},
+gain:(k,a,b)=>{const g=$('gn').value/100;k.ch.forEach(x=>{for(let i=a;i<b;i++)x[i]*=g})}};
+function edit(op){const k=cur();if(!k)return msg('Import a clip first.');const [a,b]=rng(k);
+if((op==='trim'||op==='cut')&&!sel)return msg('Drag on the waveform to select a part first.');
+if(op==='cut'&&b-a>=len(k))return msg('Select only part of the clip to cut.');
+(k.undo=k.undo||[]).push(k.ch.map(x=>x.slice()));if(k.undo.length>10)k.undo.shift();
+OPS[op](k,a,b);sel=null;msg('');draw();lib();tl();save()}
+function undo(){const k=cur();if(!k||!k.undo?.length)return msg('Nothing to undo.');k.ch=k.undo.pop();sel=null;draw();lib();tl();save()}
+$('ops').onclick=e=>{const o=e.target.dataset.op;if(o)edit(o)};
+$('gn').oninput=()=>{$('gv').textContent=$('gn').value+'%'};
+$('un').onclick=undo;
+function stopPv(){try{pc&&pc.close()}catch(e){}pc=null}
+$('pv').onclick=()=>{if(pc)return stopPv();const k=cur();if(!k)return msg('Import a clip first.');const [a,b]=rng(k);
+pc=new AudioContext();const s=pc.createBufferSource();s.buffer=mk(pc,k,a,b);s.connect(pc.destination);s.start();s.onended=stopPv};
+/* timeline */
+function tl(){const W=Math.max(10,Math.ceil(end())+4)*PPS;let h='';
+for(let t=0;t<W/PPS;t++)h+=`<span class="tk" style="left:${t*PPS}px">${t}s</span>`;
+$('stage').style.width=W+'px';$('ruler').innerHTML=h;
+for(let r=0;r<NT;r++){$('r'+r).classList.toggle('on',r===trk);
+$('r'+r).innerHTML=S.items.filter(i=>i.track===r).map(it=>{const k=clipOf(it);return k?`<div class="it${it.id===sit?' on':''}" data-id="${it.id}" style="left:${it.start*PPS}px;width:${Math.max(6,dur(k)*PPS)}px">${esc(k.name)}</div>`:''}).join('')}
+const o=S.items.find(i=>i.id===sit);if(o)$('vol').value=o.vol;ph()}
+function ph(){$('ph').style.left=head*PPS+'px';$('tm').textContent=fmt(head)}
+function seek(e){head=Math.max(0,(e.clientX-$('stage').getBoundingClientRect().left)/PPS);ph();if(playing)play()}
+$('stage').onpointerdown=e=>{
+if(e.target.closest('#ruler')){seek(e);const mv=ev=>seek(ev),up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up)};addEventListener('pointermove',mv);addEventListener('pointerup',up);return}
+const row=e.target.closest('.row'),el=e.target.closest('.it');if(row)trk=+row.dataset.t;
+if(el){sit=+el.dataset.id;const o=S.items.find(i=>i.id===sit),x0=e.clientX,s0=o.start,rt=$('r0').getBoundingClientRect().top;
+const mv=ev=>{o.start=Math.max(0,s0+(ev.clientX-x0)/PPS);o.track=Math.min(NT-1,Math.max(0,Math.floor((ev.clientY-rt)/TH)));trk=o.track;tl()},
+up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);if(playing)play();save()};
+addEventListener('pointermove',mv);addEventListener('pointerup',up)}else sit=null;
+tl()};
+$('add').onclick=()=>{if(!cur())return msg('Import a clip first.');const it={id:uid++,clip:cid,track:trk,start:head,vol:1};S.items.push(it);sit=it.id;msg('');tl();save()};
+$('vol').oninput=()=>{const o=S.items.find(i=>i.id===sit);if(o){o.vol=+$('vol').value;save()}};
+/* playback */
+function stop(){srcs.forEach(s=>{try{s.stop()}catch(e){}});srcs=[];try{ac&&ac.close()}catch(e){}ac=null;playing=false;$('pl').textContent='Play'}
+function play(){stop();ac=new AudioContext();from=head;
+for(const it of S.items){const k=clipOf(it);if(!k||it.start+dur(k)<=from)continue;
+const s=ac.createBufferSource(),g=ac.createGain();s.buffer=mk(ac,k);g.gain.value=it.vol;s.connect(g).connect(ac.destination);
+s.start(ac.currentTime+Math.max(0,it.start-from),Math.max(0,from-it.start));srcs.push(s)}
+t0=ac.currentTime;playing=true;$('pl').textContent='Pause';tick()}
+function tick(){if(!playing)return;head=from+ac.currentTime-t0;if(head>=end()){const e=end();stop();head=e;ph();return}ph();requestAnimationFrame(tick)}
+$('pl').onclick=()=>{playing?stop():play()};
+$('stp').onclick=()=>{stop();head=0;ph()};
+/* export */
+function wavBlob(chs,sr){const c=chs.length,n=chs[0].length,d=new DataView(new ArrayBuffer(44+n*c*2)),w=(o,s)=>[...s].forEach((ch,i)=>d.setUint8(o+i,ch.charCodeAt(0)));
+w(0,'RIFF');d.setUint32(4,36+n*c*2,true);w(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,c,true);d.setUint32(24,sr,true);d.setUint32(28,sr*c*2,true);d.setUint16(32,c*2,true);d.setUint16(34,16,true);w(36,'data');d.setUint32(40,n*c*2,true);
+let o=44;for(let i=0;i<n;i++)for(let j=0;j<c;j++){const v=Math.max(-1,Math.min(1,chs[j][i]));d.setInt16(o,v<0?v*32768:v*32767,true);o+=2}
+return new Blob([d],{type:'audio/wav'})}
+function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name.replace(/[^\w .-]/g,'_');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+$('cw').onclick=()=>{const k=cur();if(!k)return msg('Import a clip first.');dl(wavBlob(k.ch,k.sr),k.name+'.wav')};
+$('xw').onclick=async()=>{if(!S.items.length)return msg('Add a clip to the timeline first.');msg('Rendering...');
+const oc=new OfflineAudioContext(2,Math.ceil(end()*44100),44100);
+S.items.forEach(it=>{const k=clipOf(it);if(!k)return;const s=oc.createBufferSource(),g=oc.createGain();s.buffer=mk(oc,k);g.gain.value=it.vol;s.connect(g).connect(oc.destination);s.start(it.start)});
+const b=await oc.startRendering();dl(wavBlob([b.getChannelData(0),b.getChannelData(1)],44100),S.name+'.wav');msg('Exported '+S.name+'.wav')};
+const lq=s=>s.replace(/[\\"]/g,'\\$&');
+$('xl').onclick=()=>{if(!S.items.length)return msg('Add a clip to the timeline first.');
+const used=[...new Set(S.items.map(i=>clipOf(i)).filter(Boolean).map(k=>k.name))];
+const items=[...S.items].sort((a,b)=>a.start-b.start);
+$('lua').value=`-- VidUI AudioEditor export: ${S.name.replace(/[\r\n]/g,' ')}
+-- 1. Download each clip as WAV and upload it to Roblox.
+-- 2. Paste the asset IDs below, then run this as a LocalScript.
+local SoundService = game:GetService("SoundService")
+
+local IDS = {
+${used.map(n=>`\t["${lq(n)}"] = "rbxassetid://0",`).join('\n')}
+}
+
+local ITEMS = {
+${items.map(it=>`\t{clip = "${lq(clipOf(it).name)}", time = ${it.start.toFixed(3)}, volume = ${it.vol.toFixed(2)}},`).join('\n')}
+}
+
+for _, item in ipairs(ITEMS) do
+	task.delay(item.time, function()
+		local sound = Instance.new("Sound")
+		sound.SoundId = IDS[item.clip]
+		sound.Volume = item.volume
+		sound.Parent = SoundService
+		sound:Play()
+		sound.Ended:Once(function() sound:Destroy() end)
+	end)
+end
+`;$('dlg').showModal()};
+$('cp').onclick=async()=>{try{await navigator.clipboard.writeText($('lua').value);$('cp').textContent='Copied'}catch(e){$('lua').select()}setTimeout(()=>$('cp').textContent='Copy',1500)};
+$('dl2').onclick=()=>dl(new Blob([$('lua').value],{type:'text/plain'}),S.name+'.lua');
+$('cl').onclick=()=>$('dlg').close();
+$('nm').oninput=()=>{S.name=$('nm').value.trim()||'Audio project';save()};
+addEventListener('keydown',e=>{const t=e.target;if(/INPUT|TEXTAREA/.test(t.tagName)&&t.type!=='range')return;
+if(e.code==='Space'){e.preventDefault();t.blur?.();playing?stop():play()}
+else if((e.key==='Delete'||e.key==='Backspace')&&sit){S.items=S.items.filter(i=>i.id!==sit);sit=null;tl();save()}
+else if(e.key==='z'&&(e.ctrlKey||e.metaKey)){e.preventDefault();undo()}});
+/* load */
+(async()=>{try{S.name=JSON.parse(localStorage.getItem('vidui-index')).find(x=>x.id===P).name}catch(e){}
+try{const d=await idbGet(P);if(d){Object.assign(S,d);uid=1+Math.max(0,...S.clips.map(k=>k.id),...S.items.map(i=>i.id));cid=S.clips[0]?.id??null}}catch(e){msg('Saved audio could not be loaded.')}
+$('nm').value=S.name;lib();draw();tl()})();
+</script>
+</body>
+</html>
