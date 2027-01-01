@@ -49,7 +49,7 @@ h2{font-size:14px;margin:0;padding:4px 8px;border-bottom:1px solid var(--line)}
 .gh{font-weight:700;background:var(--bg);padding:5px 8px;cursor:pointer}summary.pr{padding-left:8px;cursor:pointer}summary.pr>span::before{content:'▸ '}details[open]>summary.pr>span::before{content:'▾ '}.sub{padding-left:40px}
 .col{display:flex;gap:4px}.pr .col input[type=color]{width:30px;flex:none;border-color:var(--line)}
 #tree div{padding:3px 8px;cursor:pointer;user-select:none}
-#tree div.sel{background:var(--sel)}
+#tree div.sel{background:var(--sel)}#tree div.drop-in{background:#0b75d155;outline:1px solid #3595ff;outline-offset:-1px}#tree div.dragging{opacity:.45}#tree .ga{display:inline-block;width:14px;text-align:center;cursor:pointer}
 label{display:grid;grid-template-columns:45% 55%;align-items:center;padding:2px 8px;border-bottom:1px solid var(--line)}
 label>*{width:100%;min-width:0}
 input[type=color]{height:26px;padding:1px}
@@ -202,6 +202,12 @@ const A={PosX:'x',PosY:'y',SizeX:'w',SizeY:'h',Rotation:'r',Fade:'f'};
 let els=[],sel=null,csel=null,key=null,clip=null,T=0,raf=0,LEN=3,target=null,RX=16,RY=9,CH=540,CW=960,PPS=50,extra=[],ksl=new Set(),kanc=null,ganc=null,tanc=null,kclip=null,lastCopy='';
 const $=i=>document.getElementById(i);
 const isText=e=>e.cls.startsWith('Text');
+const lid=e=>e.uid||(e.uid='l'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+const byUid=id=>id?els.find(x=>x.uid===id)||null:null;
+const parentOf=e=>e&&e.pid?byUid(e.pid):null;
+const isDesc=(node,anc)=>{let c=node,s=new Set();while(c){if(c===anc)return true;if(s.has(c))return false;s.add(c);c=parentOf(c)}return false};
+const visChain=e=>{let c=e,s=new Set();while(c){if(!c.Visible)return false;if(s.has(c))break;s.add(c);c=parentOf(c)}return true};
+const zOf=(e,i)=>Number.isFinite(e.ZIndex)?e.ZIndex:i+1;
 const newKey=(t,v)=>({t,v:{xs:0,ys:0,ws:0,hs:0,...v},i:'Sine',d:'Auto',b:[.42,0,.58,1],off:false});
 const IMGD={ScaleType:'Stretch',SliceX0:0,SliceY0:0,SliceX1:0,SliceY1:0,SliceScale:1,TileXS:1,TileXO:0,TileYS:1,TileYO:0};
 function make(cls){
@@ -310,10 +316,10 @@ function fitText(d,e,v){const t=d.querySelector('span>i');if(!t||!e.TextScaled)r
 function textInfo(e){const t=$('stage').querySelector('.sel span>i');return t?[t.offsetWidth,t.offsetHeight]:[0,0]}
 function render(){
 const st=$('stage');st.innerHTML='';
-els.forEach(e=>{if(!e.Visible)return;
+els.forEach((e,idx)=>{if(!visChain(e))return;
 const q=pose(e,T),v={...q,x:q.x+q.xs*CW,y:q.y+q.ys*CH,w:q.w+q.ws*CW,h:q.h+q.hs*CH},a=1-v.f,d=document.createElement('div');
 d._e=e;d.className='el'+(e===sel?' sel':'')+(extra.includes(e)?' msel':'');
-d.style.cssText=`left:${v.x-e.AnchorX*v.w}px;top:${v.y-e.AnchorY*v.h}px;width:${v.w}px;height:${v.h}px;border-radius:${rad(e,v)}px;background:rgba(${rgb(e.BackgroundColor3)},${(1-e.BackgroundTransparency)*a});transform:rotate(${v.r}deg);transform-origin:${e.AnchorX*100}% ${e.AnchorY*100}%`;
+d.style.cssText=`left:${v.x-e.AnchorX*v.w}px;top:${v.y-e.AnchorY*v.h}px;width:${v.w}px;height:${v.h}px;z-index:${zOf(e,idx)};border-radius:${rad(e,v)}px;background:rgba(${rgb(e.BackgroundColor3)},${(1-e.BackgroundTransparency)*a});transform:rotate(${v.r}deg);transform-origin:${e.AnchorX*100}% ${e.AnchorY*100}%`;
 if(isText(e)){fixText(e);d.innerHTML=textHTML(e,a)}
 if(e.src)d.innerHTML=imgHtml(e,v,a);if(e.glyph)d.innerHTML=glyphHtml(e,a,v);
 d.onpointerdown=ev=>{ev.preventDefault();document.activeElement.blur();stop();if(ev.ctrlKey||ev.metaKey){toggleSel(e);all();return}pick(e);csel=null;all();const k=$('wrap').clientWidth/CW;let o,og=[],sx,sy,cx,cy,lx=ev.clientX,ly=ev.clientY;
@@ -339,11 +345,29 @@ if(bx){px+=bx.d;g.push({x:bx.t})}if(by){py+=by.d;g.push({y:by.t})}
 return{px,py,g}}
 const trClosed=window.trClosed||(window.trClosed=new Set());
 function tree(){
-const pl=e=>e.gid?52:36,closed=e=>e.gid&&trClosed.has(e.gid),isSel=e=>(e===sel&&csel!==e)||extra.includes(e),ic={TextLabel:'🔤',TextButton:'🔘',Frame:'⬜',ImageLabel:'🖼️'};
-$('tree').innerHTML='<div>▾ ScreenGui</div><div style="padding-left:20px">▾ Video</div>'+els.map((e,i)=>{
-let h='';if(e.gid&&(i==0||els[i-1].gid!==e.gid)){const m=els.filter(x=>x.gid===e.gid);h=`<div data-gh="${esc(e.gid)}" tabindex="0" class="${m.every(isSel)?'sel':''}" style="padding-left:36px"><b class="ga" data-gt="${esc(e.gid)}" title="${trClosed.has(e.gid)?'Expand':'Collapse'} group">${trClosed.has(e.gid)?'▸':'▾'}</b> 📁 ${esc(e.gname||e.gid)}</div>`}
-if(closed(e))return h;
-return h+`<div data-i="${i}" tabindex="0" class="${isSel(e)?'sel':''}" style="padding-left:${pl(e)}px">${ic[e.cls]} ${esc(e.Name)}</div>`+(e.hasCorner?`<div data-c="${i}" tabindex="0" class="${csel===e?'sel':''}" style="padding-left:${pl(e)+20}px">◜ UICorner</div>`:'')}).join('')}
+const isSel=e=>(e===sel&&csel!==e)||extra.includes(e),ic={TextLabel:'🔤',TextButton:'🔘',Frame:'⬜',ImageLabel:'🖼️'};
+const idxOf=e=>els.indexOf(e);
+const kidsOf=p=>els.filter(x=>{const xp=parentOf(x);return xp===p});
+const renderNode=(e,depth,padBase)=>{
+const i=idxOf(e),kids=kidsOf(e),hasKids=kids.length>0,key='p:'+lid(e),col=hasKids&&trClosed.has(key),pl=padBase+depth*18;
+const arrow=hasKids?`<b class="ga" data-pt="${esc(key)}" title="${col?'Expand':'Collapse'}">${col?'▸':'▾'}</b> `:(e.hasCorner?'<b class="ga" style="opacity:.25">·</b> ':'<b class="ga"></b>');
+let h=`<div data-i="${i}" draggable="true" tabindex="0" class="${isSel(e)?'sel':''}" style="padding-left:${pl}px">${arrow}${ic[e.cls]} ${esc(e.Name)}</div>`;
+if(!col){
+if(e.hasCorner)h+=`<div data-c="${i}" tabindex="0" class="${csel===e?'sel':''}" style="padding-left:${pl+18}px">◜ UICorner</div>`;
+kids.forEach(ch=>h+=renderNode(ch,depth+1,padBase));
+}
+return h};
+const roots=kidsOf(null),seenG=new Set();
+let body='';
+roots.forEach(e=>{
+if(e.gid){
+if(seenG.has(e.gid))return;seenG.add(e.gid);
+const m=roots.filter(x=>x.gid===e.gid);
+body+=`<div data-gh="${esc(e.gid)}" tabindex="0" class="${m.every(isSel)?'sel':''}" style="padding-left:36px"><b class="ga" data-gt="${esc(e.gid)}" title="${trClosed.has(e.gid)?'Expand':'Collapse'} group">${trClosed.has(e.gid)?'▸':'▾'}</b> 📁 ${esc(e.gname||e.gid)}</div>`;
+if(!trClosed.has(e.gid))m.forEach(x=>body+=renderNode(x,0,52));
+}else body+=renderNode(e,0,36);
+});
+$('tree').innerHTML='<div>▾ ScreenGui</div><div data-root="1" style="padding-left:20px" title="Drop a layer here to move it back to Video">▾ Video</div>'+body}
 function timeline(){
 const r=$('rows');r.innerHTML='';ruler();
 const live=new Set(els.flatMap(e=>e.keys));ksl=new Set([...ksl].filter(k=>live.has(k)));if(key&&!live.has(key))key=null;if(key&&!ksl.has(key))ksl=new Set([key]);
@@ -432,7 +456,7 @@ syncSnapUi();
 $('ksnapon').onchange=()=>{kSnapOn=$('ksnapon').checked;syncSnapUi();saveSnap()};
 $('ksnapstep').onchange=$('ksnapstep').oninput=()=>{const v=parseFloat($('ksnapstep').value);if(v>0){kSnapStep=Math.max(0.01,v);saveSnap()}};
 const shut=new Set(['Position','Size','AnchorPoint']);
-const TIP={ClassName:'The type of this object.',Parent:'The object that contains this one.',Name:'The name shown in Explorer.',Visible:'Whether the object is drawn.',ZIndex:'Draw order. Use Move up and Move down.',AnchorPoint:'The point of the object that Position places. 0, 0 is top left; 0.5, 0.5 is the center.',Position:'{X Scale, X Offset},{Y Scale, Y Offset}',Size:'{Width Scale, Width Offset},{Height Scale, Height Offset}',Rotation:'Degrees, clockwise.',BackgroundColor3:'Background color.',BackgroundTransparency:'0 is solid, 1 is invisible.',CornerRadius:'UDim: {Scale, Offset}. Scale is a fraction of the smaller side; 0.5 makes a pill.',Fade:'Editor only: fades the whole object. 1 is invisible.',ImageId:'Your uploaded Roblox image ID.',ScaleType:'How the image fits the label: Stretch, Crop, Tile, Slice or Fit.',SliceCenter:'Rect in image pixels: {Min X, Min Y},{Max X, Max Y}. Used by Slice.',SliceScale:'Scales the slice borders. Used by Slice.',TileSize:'UDim2 size of one tile, relative to the label. Used by Tile.'};
+const TIP={ClassName:'The type of this object.',Parent:'The object that contains this one.',Name:'The name shown in Explorer.',Visible:'Whether the object is drawn.',ZIndex:'Draw order (higher draws in front).',AnchorPoint:'The point of the object that Position places. 0, 0 is top left; 0.5, 0.5 is the center.',Position:'{X Scale, X Offset},{Y Scale, Y Offset}',Size:'{Width Scale, Width Offset},{Height Scale, Height Offset}',Rotation:'Degrees, clockwise.',BackgroundColor3:'Background color.',BackgroundTransparency:'0 is solid, 1 is invisible.',CornerRadius:'UDim: {Scale, Offset}. Scale is a fraction of the smaller side; 0.5 makes a pill.',Fade:'Editor only: fades the whole object. 1 is invisible.',ImageId:'Your uploaded Roblox image ID.',ScaleType:'How the image fits the label: Stretch, Crop, Tile, Slice or Fit.',SliceCenter:'Rect in image pixels: {Min X, Min Y},{Max X, Max Y}. Used by Slice.',SliceScale:'Scales the slice borders. Used by Slice.',TileSize:'UDim2 size of one tile, relative to the label. Used by Tile.'};
 const n3=x=>+(+x).toFixed(3);
 function props_(){
 const P=$('props');$('ptitle').textContent=sel?`Properties - ${sel.cls} "${sel.Name}"${extra.length?` (+${extra.length} selected)`:''}`:'Properties';
@@ -447,7 +471,7 @@ const fold=(n,text,parts,extraBtn='')=>n.toLowerCase().includes(F)?`<details dat
 const udim=(n,a,b,c,d)=>fold(n,`{${n3(v[a])}, ${n3(v[b])}},{${n3(v[c])}, ${n3(v[d])}}`,[['X Scale','v.'+a,v[a]],['X Offset','v.'+b,v[b]],['Y Scale','v.'+c,v[c]],['Y Offset','v.'+d,v[d]]]);
 const grp=(n,h)=>h?`<details data-g="${n}" ${shut.has(n)?'':'open'}><summary class="gh">${n}</summary>${h}</details>`:'';
 if(csel===sel){P.innerHTML=grp('Data',ro('ClassName','UICorner')+ro('Name','UICorner')+ro('Parent',sel.Name)+fold('CornerRadius',`${n3(sel.CornerScale)}, ${n3(sel.CornerRadius)}`,[['Scale','CornerScale',sel.CornerScale],['Offset','CornerRadius',sel.CornerRadius]]))+'<div class="acts"><button data-act="delc">Delete UICorner</button></div>';P.querySelectorAll('details').forEach(d=>d.ontoggle=()=>shut[d.open?'delete':'add'](d.dataset.g));return}
-let h=grp('Data',ro('ClassName',sel.cls)+plain('Name')+ro('Parent','Video')+udim('Position','xs','x','ys','y')+udim('Size','ws','w','hs','h')+fold('AnchorPoint',`${sel.AnchorX}, ${sel.AnchorY}`,[['X','AnchorX',sel.AnchorX],['Y','AnchorY',sel.AnchorY]],`<button type="button" class="apbtn${anchorOn?' go':''}" data-act="setap" title="Click on the UI in the preview to set AnchorPoint">${anchorOn?'Cancel':'Set'}</button>`)+row('Rotation',inp('v.r',n3(v.r),'number','step="any"'))+plain('Visible')+ro('ZIndex',els.indexOf(sel)+1));
+let h=grp('Data',ro('ClassName',sel.cls)+plain('Name')+ro('Parent',parentOf(sel)?.Name||'Video')+udim('Position','xs','x','ys','y')+udim('Size','ws','w','hs','h')+fold('AnchorPoint',`${sel.AnchorX}, ${sel.AnchorY}`,[['X','AnchorX',sel.AnchorX],['Y','AnchorY',sel.AnchorY]],`<button type="button" class="apbtn${anchorOn?' go':''}" data-act="setap" title="Click on the UI in the preview to set AnchorPoint">${anchorOn?'Cancel':'Set'}</button>`)+row('Rotation',inp('v.r',n3(v.r),'number','step="any"'))+plain('Visible')+row('ZIndex',inp('ZIndex',zOf(sel,els.indexOf(sel)),'number','step="1"')));
 if(sel.glyph){const slg=(k,o,def)=>row(k,`<select data-k="${k}">${o.map(x=>`<option ${x==(sel[k]||def)?'selected':''}>${x}</option>`).join('')}</select>`);h+=grp('CustomFont',plain('Text')+plain('TextSize')+plain('LetterSpacing')+row('TextScaled',`<input type="checkbox" data-k="TextScaled" ${sel.TextScaled!==false?'checked':''}>`)+slg('TextXAlignment',['Left','Center','Right'],'Center')+slg('TextYAlignment',['Top','Center','Bottom'],'Center'))}
 h+=grp('Appearance',col('BackgroundColor3')+plain('BackgroundTransparency'));
 if(isText(sel)){fixText(sel);const sl=(k,o)=>row(k,`<select data-k="${k}">${o.map(x=>`<option ${x==sel[k]?'selected':''}>${x}</option>`).join('')}</select>`);
@@ -497,9 +521,13 @@ fit.Scale = math.min(view.X / ${CW}, view.Y / ${CH})
 fit.Parent = video
 
 local layers = {}
+local objs = {}
 `;
-els.forEach((e,i)=>{
-const L=[`local obj = Instance.new("${e.cls}")`,`obj.Name = ${S(e.Name)}`,`obj.Visible = ${e.Visible}`,`obj.AnchorPoint = Vector2.new(${e.AnchorX}, ${e.AnchorY})`,`obj.BackgroundColor3 = ${C(e.BackgroundColor3)}`,`obj.BorderSizePixel = 0`,`obj.ZIndex = ${i+1}`];
+const ordered=[],added=new Set();
+const pushOrder=e=>{if(added.has(e))return;const p=parentOf(e);if(p&&!added.has(p))pushOrder(p);added.add(e);ordered.push(e)};
+els.forEach(pushOrder);
+ordered.forEach(e=>{const i=els.indexOf(e),p=parentOf(e),uid=lid(e);
+const L=[`local obj = Instance.new("${e.cls}")`,`obj.Name = ${S(e.Name)}`,`obj.Visible = ${e.Visible}`,`obj.AnchorPoint = Vector2.new(${e.AnchorX}, ${e.AnchorY})`,`obj.BackgroundColor3 = ${C(e.BackgroundColor3)}`,`obj.BorderSizePixel = 0`,`obj.ZIndex = ${zOf(e,i)}`];
 let extra='';
 if(isText(e)){fixText(e);L.push(`obj.Text = ${S(e.Text)}`,`obj.TextColor3 = ${C(e.TextColor3)}`,`obj.TextSize = ${e.TextSize}`,`obj.FontFace = Font.new("rbxasset://fonts/families/${FAM[e.Family][1]}.json", Enum.FontWeight.${e.Weight}, Enum.FontStyle.${e.Italic?'Italic':'Normal'})`,`obj.TextStrokeColor3 = ${C(e.TextStrokeColor3)}`,`obj.LineHeight = ${e.LineHeight}`,`obj.MaxVisibleGraphemes = ${e.MaxVisibleGraphemes}`,`obj.RichText = ${e.RichText}`,`obj.TextScaled = ${e.TextScaled}`,`obj.TextWrapped = ${e.TextWrapped}`,`obj.TextDirection = Enum.TextDirection.${e.TextDirection}`,`obj.TextTruncate = Enum.TextTruncate.${e.TextTruncate}`,`obj.TextXAlignment = Enum.TextXAlignment.${e.TextXAlignment}`,`obj.TextYAlignment = Enum.TextYAlignment.${e.TextYAlignment}`);if(e.OpenTypeFeatures)L.push(`obj.OpenTypeFeatures = ${S(e.OpenTypeFeatures)}`);extra=`, TextTransparency = ${e.TextTransparency}, TextStrokeTransparency = ${e.TextStrokeTransparency}`}
 if(e.cls=='ImageLabel'){const id=(e.ImageId.match(/\d+/)||[''])[0];L.push(`obj.Image = ${S(id?'rbxassetid://'+id:'')}${id?'':' -- add your ImageId'}`);extra=`, ImageTransparency = ${e.ImageTransparency}`;const sc=e.ScaleType||'Stretch';L.push(`obj.ScaleType = Enum.ScaleType.${sc}`);if(sc=='Slice')L.push(`obj.SliceCenter = Rect.new(${e.SliceX0}, ${e.SliceY0}, ${e.SliceX1}, ${e.SliceY1})`,`obj.SliceScale = ${e.SliceScale}`);if(sc=='Tile')L.push(`obj.TileSize = UDim2.new(${e.TileXS}, ${e.TileXO}, ${e.TileYS}, ${e.TileYO})`)}
@@ -510,7 +538,7 @@ if(e.glyph){const k0=e.keys[0].v,bv={w:k0.w+k0.ws*CW,h:k0.h+k0.hs*CH},b=glyphBox
 const rows=g.out.map(d=>`{${+((ox+d.px*sc)/(scaled?bw:1)).toFixed(scaled?5:2)}, ${+(oy/(scaled?bh:1)).toFixed(scaled?5:2)}, ${+d.rx.toFixed(2)}, ${+d.ry.toFixed(2)}, ${+d.gw.toFixed(2)}, ${+((d.gw*d.k*sc)/(scaled?bw:1)).toFixed(scaled?5:2)}, ${+((ts*sc)/(scaled?bh:1)).toFixed(scaled?5:2)}}`).join(', ');
 const fn=scaled?'UDim2.fromScale':'UDim2.fromOffset';
 L.push('local kids = {}',`for _, d in {${rows}} do`,'\tlocal g = Instance.new("ImageLabel")','\tg.BackgroundTransparency = 1',`\tg.Image = ${S(id?'rbxassetid://'+id:'')}${id?'':' -- add your sheet Asset ID in Customize Font'}`,'\tg.ImageRectOffset = Vector2.new(d[3], d[4])',`\tg.ImageRectSize = Vector2.new(d[5], ${ch})`,`\tg.Position = ${fn}(d[1], d[2])`,`\tg.Size = ${fn}(d[6], d[7])`,'\tg.Parent = obj','\ttable.insert(kids, g)','end')}}
-L.push('obj.Parent = video',`table.insert(layers, {obj = obj, ${e.glyph?'kids = kids, ':''}base = {BackgroundTransparency = ${e.BackgroundTransparency}${extra}}, keys = {\n\t${keys}\n\t}})`);
+L.push(`objs[${S(uid)}] = obj`,`obj.Parent = ${p?`objs[${S(lid(p))}] or video`:'video'}`,`table.insert(layers, {obj = obj, ${e.glyph?'kids = kids, ':''}base = {BackgroundTransparency = ${e.BackgroundTransparency}${extra}}, keys = {\n\t${keys}\n\t}})`);
 c+=`\ndo\n\t${L.join('\n\t')}\nend\n`});
 return c+`
 local function bounce(p)
@@ -734,7 +762,9 @@ $('corner').onclick=()=>{if(!sel){$('clock').textContent='Select a layer first';
 $('snap').onclick=()=>{snapOn=!snapOn;$('snap').classList.toggle('go',snapOn);$('snap').setAttribute('aria-pressed',snapOn)};
 $('up').onclick=()=>{target=null;$('file').click()};
 $('file').onchange=()=>{const f=$('file').files[0];if(!f)return;const r=new FileReader();r.onload=()=>{if(target){target.src=r.result;all()}else add(Object.assign(make('ImageLabel'),{src:r.result,BackgroundTransparency:1}));$('file').value=''};r.readAsDataURL(f)};
-$('tree').onclick=$('tree').onkeydown=ev=>{if(ev.key&&ev.key!='Enter')return;const ga=ev.target.closest('[data-gt]');if(ga){const g=ga.dataset.gt;trClosed.has(g)?trClosed.delete(g):trClosed.add(g);tree();return}
+$('tree').onclick=$('tree').onkeydown=ev=>{if(ev.key&&ev.key!='Enter')return;
+const pa=ev.target.closest('[data-pt]');if(pa){const p=pa.dataset.pt;trClosed.has(p)?trClosed.delete(p):trClosed.add(p);tree();return}
+const ga=ev.target.closest('[data-gt]');if(ga){const g=ga.dataset.gt;trClosed.has(g)?trClosed.delete(g):trClosed.add(g);tree();return}
 const ds=ev.target.dataset,i=ds.i,c=ds.c,gh=ds.gh,ctl=ev.ctrlKey||ev.metaKey;
 if(c!=null){sel=csel=els[c];extra=[];key=null;all();return}
 if(gh!=null){const m=els.filter(x=>x.gid===gh);if(!m.length)return;
@@ -746,6 +776,31 @@ if(ev.shiftKey&&tanc&&els.includes(tanc)){const a=els.indexOf(tanc),lo=Math.min(
 else if(ctl){toggleSel(e);tanc=e}
 else{extra=[];sel=e;tanc=e}
 csel=null;key=null;all()}};
+let dragList=[];
+const clrDrop=()=>$('tree').querySelectorAll('.drop-in,.dragging').forEach(x=>x.classList.remove('drop-in','dragging'));
+$('tree').ondragstart=ev=>{
+if(ev.target.closest('.ga')){ev.preventDefault();return}
+const row=ev.target.closest('[data-i]');if(!row){ev.preventDefault();return}
+const e=els[+row.dataset.i];if(!e){ev.preventDefault();return}
+dragList=(e===sel||extra.includes(e))?selList():[e];
+row.classList.add('dragging');
+ev.dataTransfer.effectAllowed='move';ev.dataTransfer.setData('text/plain',row.dataset.i);
+};
+$('tree').ondragover=ev=>{
+if(!dragList.length)return;
+const root=ev.target.closest('[data-root]'),row=ev.target.closest('[data-i]');
+$('tree').querySelectorAll('.drop-in').forEach(x=>x.classList.remove('drop-in'));
+if(root){ev.preventDefault();ev.dataTransfer.dropEffect='move';root.classList.add('drop-in');return}
+if(row){const tgt=els[+row.dataset.i];if(tgt&&!dragList.some(d=>isDesc(tgt,d))){ev.preventDefault();ev.dataTransfer.dropEffect='move';row.classList.add('drop-in')}}
+};
+$('tree').ondragleave=ev=>{const row=ev.target.closest('[data-i],[data-root]');if(row)row.classList.remove('drop-in')};
+$('tree').ondragend=()=>{dragList=[];clrDrop()};
+$('tree').ondrop=ev=>{
+if(!dragList.length)return;ev.preventDefault();
+const root=ev.target.closest('[data-root]'),row=ev.target.closest('[data-i]');
+if(root){dragList.forEach(d=>delete d.pid);clrDrop();dragList=[];all();return}
+if(row){const tgt=els[+row.dataset.i];if(tgt&&!dragList.some(d=>isDesc(tgt,d))){const pid=lid(tgt);dragList.forEach(d=>{if(!dragList.some(o=>o!==d&&isDesc(d,o)))d.pid=pid});trClosed.delete('p:'+pid)}}
+clrDrop();dragList=[];all()};
 $('filter').oninput=()=>props_();
 $('props').onchange=ev=>{const t=ev.target,k=t.dataset.k;if(!k)return;stop();
 const nums=(t.value.match(/-?\d*\.?\d+/g)||[]).map(Number),num=nums[0]||0;
@@ -757,7 +812,7 @@ else if(k=='AnchorPoint'){if(nums.length==1||nums.length==2)[sel.AnchorX,sel.Anc
 else if(k=='CornerRadius'&&t.type=='text'){if(nums.length==1||nums.length==2){const[a,b]=nums.length==1?[0,nums[0]]:nums;sel.CornerScale=Math.max(0,Math.min(.5,a));sel.CornerRadius=Math.max(0,b)}}
 else if(k.startsWith('v.'))pos(k.slice(2),num);
 else if(k.endsWith(':rgb')){if(nums.length==1||nums.length==3)sel[k.slice(0,-4)]='#'+(nums.length==1?[num,num,num]:nums).map(n=>Math.max(0,Math.min(255,Math.round(n))).toString(16).padStart(2,'0')).join('')}
-else if(t.type=='number'){let x=num;if(k.endsWith('Transparency'))x=Math.max(0,Math.min(1,x));if(k=='TextSize')x=Math.max(1,x);if(k=='CornerScale')x=Math.max(0,Math.min(.5,x));if(k=='CornerRadius')x=Math.max(0,x);sel[k]=x}
+else if(t.type=='number'){let x=num;if(k.endsWith('Transparency'))x=Math.max(0,Math.min(1,x));if(k=='TextSize')x=Math.max(1,x);if(k=='ZIndex')x=Math.round(x);if(k=='CornerScale')x=Math.max(0,Math.min(.5,x));if(k=='CornerRadius')x=Math.max(0,x);sel[k]=x}
 else sel[k]=t.type=='checkbox'?t.checked:t.value;
 all()};
 $('props').onclick=ev=>{if((ev.target.tagName=='INPUT'||ev.target.closest('button'))&&ev.target.closest('summary'))ev.preventDefault();const a=ev.target.closest('[data-act]')?.dataset.act;if(!a)return;const i=els.indexOf(sel);
@@ -768,7 +823,7 @@ if(a=='delc'){sel.hasCorner=false;sel.CornerRadius=0;sel.CornerScale=0;csel=null
 if(a=='dup'){addMany(cloneLayers(selList(),20,true));return}
 if(a=='lcopy'){copyLayers(false);return}if(a=='lcut'){copyLayers(true);return}if(a=='lpaste'){pasteLayers();return}
 if(a=='grp'){groupSel();return}if(a=='ungrp'){ungroupSel();return}
-if(a=='del'){[sel,...extra].forEach(x=>{const j=els.indexOf(x);if(j>=0)els.splice(j,1)});sel=key=null;extra=[]}
+if(a=='del'){const rm=[sel,...extra].filter(Boolean);rm.forEach(x=>{els.forEach(c=>{if(x.uid&&c.pid===x.uid){if(x.pid)c.pid=x.pid;else delete c.pid}});const j=els.indexOf(x);if(j>=0)els.splice(j,1)});sel=key=null;extra=[]}
 else{const j=i+(a=='up'?-1:1);if(els[j])[els[i],els[j]]=[els[j],els[i]]}
 all()};
 $('dest').onchange=()=>$('out').value=lua();
