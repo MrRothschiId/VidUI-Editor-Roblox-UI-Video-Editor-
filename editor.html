@@ -208,6 +208,28 @@ const parentOf=e=>e&&e.pid?byUid(e.pid):null;
 const isDesc=(node,anc)=>{let c=node,s=new Set();while(c){if(c===anc)return true;if(s.has(c))return false;s.add(c);c=parentOf(c)}return false};
 const visChain=e=>{let c=e,s=new Set();while(c){if(!c.Visible)return false;if(s.has(c))break;s.add(c);c=parentOf(c)}return true};
 const zOf=(e,i)=>Number.isFinite(e.ZIndex)?e.ZIndex:i+1;
+const parentDims=e=>{const p=parentOf(e);if(!p)return{w:CW,h:CH,l:0,t:0,r:0};const pb=worldBox(p);return{w:Math.max(1,pb.w),h:Math.max(1,pb.h),l:pb.l,t:pb.t,r:pb.r}};
+function worldBox(e){
+const q=pose(e,T),p=parentOf(e);
+if(!p){const w=q.w+q.ws*CW,h=q.h+q.hs*CH,ax=q.x+q.xs*CW,ay=q.y+q.ys*CH;return{l:ax-e.AnchorX*w,t:ay-e.AnchorY*h,w,h,r:q.r,ax,ay,pw:CW,ph:CH}}
+const pb=worldBox(p),w=q.w+q.ws*pb.w,h=q.h+q.hs*pb.h;
+const lx=q.x+q.xs*pb.w,ly=q.y+q.ys*pb.h;
+const pr=pb.r*Math.PI/180,pc=Math.cos(pr),ps=Math.sin(pr);
+const ox=pb.l+pb.w*p.AnchorX,oy=pb.t+pb.h*p.AnchorY;
+const rx=lx-pb.w*p.AnchorX,ry=ly-pb.h*p.AnchorY;
+const ax=ox+rx*pc-ry*ps,ay=oy+rx*ps+ry*pc;
+return{l:ax-e.AnchorX*w,t:ay-e.AnchorY*h,w,h,r:pb.r+q.r,ax,ay,pw:pb.w,ph:pb.h}}
+function reparentKeep(d,newPid){
+const oldB=worldBox(d);
+if(newPid)d.pid=newPid;else delete d.pid;
+const np=parentOf(d),pb=np?worldBox(np):{l:0,t:0,w:CW,h:CH,r:0};
+const S=n=>+n.toFixed(4),pw=Math.max(1,pb.w),ph=Math.max(1,pb.h);
+const lx=oldB.ax-pb.l,ly=oldB.ay-pb.t;
+change(d,'xs',S(lx/pw));change(d,'x',0);
+change(d,'ys',S(ly/ph));change(d,'y',0);
+change(d,'ws',S(oldB.w/pw));change(d,'w',0);
+change(d,'hs',S(oldB.h/ph));change(d,'h',0);
+}
 const newKey=(t,v)=>({t,v:{xs:0,ys:0,ws:0,hs:0,...v},i:'Sine',d:'Auto',b:[.42,0,.58,1],off:false});
 const IMGD={ScaleType:'Stretch',SliceX0:0,SliceY0:0,SliceX1:0,SliceY1:0,SliceScale:1,TileXS:1,TileXO:0,TileYS:1,TileYO:0};
 function make(cls){
@@ -316,23 +338,29 @@ function fitText(d,e,v){const t=d.querySelector('span>i');if(!t||!e.TextScaled)r
 function textInfo(e){const t=$('stage').querySelector('.sel span>i');return t?[t.offsetWidth,t.offsetHeight]:[0,0]}
 function render(){
 const st=$('stage');st.innerHTML='';
-els.forEach((e,idx)=>{if(!visChain(e))return;
-const q=pose(e,T),v={...q,x:q.x+q.xs*CW,y:q.y+q.ys*CH,w:q.w+q.ws*CW,h:q.h+q.hs*CH},a=1-v.f,d=document.createElement('div');
+const domMap=new Map();
+const mount=e=>{
+if(domMap.has(e)||!visChain(e))return;
+const p=parentOf(e);if(p)mount(p);
+const host=p?domMap.get(p):st,idx=els.indexOf(e);
+const pb=p?worldBox(p):{w:CW,h:CH},pw=Math.max(1,pb.w),ph=Math.max(1,pb.h);
+const q=pose(e,T),v={...q,x:q.x+q.xs*pw,y:q.y+q.ys*ph,w:q.w+q.ws*pw,h:q.h+q.hs*ph},a=1-v.f,d=document.createElement('div');
 d._e=e;d.className='el'+(e===sel?' sel':'')+(extra.includes(e)?' msel':'');
 d.style.cssText=`left:${v.x-e.AnchorX*v.w}px;top:${v.y-e.AnchorY*v.h}px;width:${v.w}px;height:${v.h}px;z-index:${zOf(e,idx)};border-radius:${rad(e,v)}px;background:rgba(${rgb(e.BackgroundColor3)},${(1-e.BackgroundTransparency)*a});transform:rotate(${v.r}deg);transform-origin:${e.AnchorX*100}% ${e.AnchorY*100}%`;
 if(isText(e)){fixText(e);d.innerHTML=textHTML(e,a)}
 if(e.src)d.innerHTML=imgHtml(e,v,a);if(e.glyph)d.innerHTML=glyphHtml(e,a,v);
-d.onpointerdown=ev=>{ev.preventDefault();document.activeElement.blur();stop();if(ev.ctrlKey||ev.metaKey){toggleSel(e);all();return}pick(e);csel=null;all();const k=$('wrap').clientWidth/CW;let o,og=[],sx,sy,cx,cy,lx=ev.clientX,ly=ev.clientY;
-rebase=()=>{o={...pose(e,T)};og=extra.map(f=>({f,o:{...pose(f,T)}}));sx=lx;sy=ly;const b=$('wrap').getBoundingClientRect(),kk=b.width/CW,p=pose(e,T);cx=b.left+(p.x+p.xs*CW)*kk;cy=b.top+(p.y+p.ys*CH)*kk};rebase();
+d.onpointerdown=ev=>{ev.preventDefault();ev.stopPropagation();document.activeElement.blur();stop();if(ev.ctrlKey||ev.metaKey){toggleSel(e);all();return}pick(e);csel=null;all();const k=$('wrap').clientWidth/CW;let o,og=[],pd,sx,sy,cx,cy,lx=ev.clientX,ly=ev.clientY;
+rebase=()=>{o={...pose(e,T)};pd=parentDims(e);og=extra.map(f=>({f,o:{...pose(f,T)},pd:parentDims(f)}));sx=lx;sy=ly;const b=$('wrap').getBoundingClientRect(),kk=b.width/CW,wb=worldBox(e);cx=b.left+wb.ax*kk;cy=b.top+wb.ay*kk};rebase();
 onpointermove=m=>{lx=m.clientX;ly=m.clientY;const S=n=>+n.toFixed(4);
 if(mode=='R'){let a=(Math.atan2(ly-cy,lx-cx)-Math.atan2(sy-cy,sx-cx))*180/Math.PI;a=((a+540)%360)-180;change(e,'r',Math.round(o.r+a));og.forEach(g=>change(g.f,'r',Math.round(g.o.r+a)))}
-else{let px=o.xs*CW+o.x+(lx-sx)/k,py=o.ys*CH+o.y+(ly-sy)/k;guides=[];
-if(snapOn&&!m.altKey){const sn=snapTo(e,o,px,py,mode);px=sn.px;py=sn.py;guides=sn.g}
-const ddx=px-(o.xs*CW+o.x),ddy=py-(o.ys*CH+o.y);
-if(mode!='Y'){change(e,'xs',S(px/CW));change(e,'x',0);og.forEach(g=>{change(g.f,'xs',S((g.o.xs*CW+g.o.x+ddx)/CW));change(g.f,'x',0)})}
-if(mode!='X'){change(e,'ys',S(py/CH));change(e,'y',0);og.forEach(g=>{change(g.f,'ys',S((g.o.ys*CH+g.o.y+ddy)/CH));change(g.f,'y',0)})}}render()};
+else{let px=o.xs*pd.w+o.x+(lx-sx)/k,py=o.ys*pd.h+o.y+(ly-sy)/k;guides=[];
+if(snapOn&&!m.altKey&&!parentOf(e)){const sn=snapTo(e,o,px,py,mode);px=sn.px;py=sn.py;guides=sn.g}
+const ddx=px-(o.xs*pd.w+o.x),ddy=py-(o.ys*pd.h+o.y);
+if(mode!='Y'){change(e,'xs',S(px/pd.w));change(e,'x',0);og.forEach(g=>{change(g.f,'xs',S((g.o.xs*g.pd.w+g.o.x+ddx)/g.pd.w));change(g.f,'x',0)})}
+if(mode!='X'){change(e,'ys',S(py/pd.h));change(e,'y',0);og.forEach(g=>{change(g.f,'ys',S((g.o.ys*g.pd.h+g.o.y+ddy)/g.pd.h));change(g.f,'y',0)})}}render()};
 onpointerup=onpointercancel=()=>{onpointermove=onpointerup=onpointercancel=rebase=null;guides=[];all()}};
-st.append(d);if(isText(e))fitText(d,e,v)});
+host.append(d);domMap.set(e,d);if(isText(e))fitText(d,e,v)};
+els.forEach(mount);
 guides.forEach(g=>{const d=document.createElement('div');d.className='guide';d.style.cssText=g.x!=null?`left:${g.x-1}px;top:0;width:2px;height:${CH}px`:`top:${g.y-1}px;left:0;height:2px;width:${CW}px`;st.append(d)});
 $('clock').textContent=`${T.toFixed(3)}s (${Math.round(T*1000)} ms)`;
 $('head').style.left=`calc(130px + (100% - 140px) * ${T/LEN})`}
@@ -798,8 +826,8 @@ $('tree').ondragend=()=>{dragList=[];clrDrop()};
 $('tree').ondrop=ev=>{
 if(!dragList.length)return;ev.preventDefault();
 const root=ev.target.closest('[data-root]'),row=ev.target.closest('[data-i]');
-if(root){dragList.forEach(d=>delete d.pid);clrDrop();dragList=[];all();return}
-if(row){const tgt=els[+row.dataset.i];if(tgt&&!dragList.some(d=>isDesc(tgt,d))){const pid=lid(tgt);dragList.forEach(d=>{if(!dragList.some(o=>o!==d&&isDesc(d,o)))d.pid=pid});trClosed.delete('p:'+pid)}}
+if(root){dragList.forEach(d=>{if(!dragList.some(o=>o!==d&&isDesc(d,o)))reparentKeep(d,null)});clrDrop();dragList=[];all();return}
+if(row){const tgt=els[+row.dataset.i];if(tgt&&!dragList.some(d=>isDesc(tgt,d))){const pid=lid(tgt);dragList.forEach(d=>{if(!dragList.some(o=>o!==d&&isDesc(d,o)))reparentKeep(d,pid)});trClosed.delete('p:'+pid)}}
 clrDrop();dragList=[];all()};
 $('filter').oninput=()=>props_();
 $('props').onchange=ev=>{const t=ev.target,k=t.dataset.k;if(!k)return;stop();
@@ -823,7 +851,7 @@ if(a=='delc'){sel.hasCorner=false;sel.CornerRadius=0;sel.CornerScale=0;csel=null
 if(a=='dup'){addMany(cloneLayers(selList(),20,true));return}
 if(a=='lcopy'){copyLayers(false);return}if(a=='lcut'){copyLayers(true);return}if(a=='lpaste'){pasteLayers();return}
 if(a=='grp'){groupSel();return}if(a=='ungrp'){ungroupSel();return}
-if(a=='del'){const rm=[sel,...extra].filter(Boolean);rm.forEach(x=>{els.forEach(c=>{if(x.uid&&c.pid===x.uid){if(x.pid)c.pid=x.pid;else delete c.pid}});const j=els.indexOf(x);if(j>=0)els.splice(j,1)});sel=key=null;extra=[]}
+if(a=='del'){const rm=[sel,...extra].filter(Boolean);rm.forEach(x=>{els.forEach(c=>{if(x.uid&&c.pid===x.uid)reparentKeep(c,x.pid||null)});const j=els.indexOf(x);if(j>=0)els.splice(j,1)});sel=key=null;extra=[]}
 else{const j=i+(a=='up'?-1:1);if(els[j])[els[i],els[j]]=[els[j],els[i]]}
 all()};
 $('dest').onchange=()=>$('out').value=lua();
@@ -891,8 +919,7 @@ all();
 /* selection gizmo: yellow box, 8 resize handles, AnchorPoint marker, distance lines */
 (()=>{
 const giz=document.createElement('div');giz.id='giz';$('wrap').append(giz);
-const bounds=()=>{const q=pose(sel,T),w=q.w+q.ws*CW,h=q.h+q.hs*CH;
-return{w,h,r:q.r,l:q.x+q.xs*CW-sel.AnchorX*w,t:q.y+q.ys*CH-sel.AnchorY*h}};
+const bounds=()=>worldBox(sel);
 function draw(){
 giz.innerHTML='';
 if(!sel||csel||!sel.Visible||$('stage').classList.contains('playing'))return;
@@ -911,11 +938,11 @@ if(hx==.5&&hy==.5)return;
 add('h',`left:${hx*100}%;top:${hy*100}%`,null,box).onpointerdown=ev=>resize(ev,hx,hy)}))}
 function resize(ev,hx,hy){
 ev.preventDefault();ev.stopPropagation();stop();
-const e=sel,o=bounds(),k=$('wrap').clientWidth/CW,sx=ev.clientX,sy=ev.clientY;
+const e=sel,o=bounds(),pd=parentDims(e),k=$('wrap').clientWidth/CW,sx=ev.clientX,sy=ev.clientY;
 const c=Math.cos(o.r*Math.PI/180),s=Math.sin(o.r*Math.PI/180);
 onpointermove=m=>{
 let dx=(m.clientX-sx)/k,dy=(m.clientY-sy)/k;guides=[];
-if(snapOn&&!m.altKey&&Math.abs(o.r%360)<.01){const R=6,xs=[0,CW/2,CW],ys=[0,CH/2,CH];
+if(snapOn&&!m.altKey&&!parentOf(e)&&Math.abs(o.r%360)<.01){const R=6,xs=[0,CW/2,CW],ys=[0,CH/2,CH];
 els.forEach(f=>{if(f===e||extra.includes(f)||!f.Visible)return;const q=pose(f,T),fw=q.w+q.ws*CW,fh=q.h+q.hs*CH,fl=q.x+q.xs*CW-f.AnchorX*fw,ft=q.y+q.ys*CH-f.AnchorY*fh;xs.push(fl,fl+fw/2,fl+fw);ys.push(ft,ft+fh/2,ft+fh)});
 const fit=(edge,list)=>{let b=null;list.forEach(t=>{const d=t-edge;if(Math.abs(d)<=R&&(!b||Math.abs(d)<Math.abs(b.d)))b={d,t}});return b};
 if(hx!=.5){const g=fit(o.l+hx*o.w+dx,xs);if(g){dx+=g.d;guides.push({x:g.t})}}
@@ -923,8 +950,8 @@ if(hy!=.5){const g=fit(o.t+hy*o.h+dy,ys);if(g){dy+=g.d;guides.push({y:g.t})}}}
 const lx=dx*c+dy*s,ly=dy*c-dx*s;
 const w=Math.max(1,o.w+lx*(hx-.5)*2),h=Math.max(1,o.h+ly*(hy-.5)*2);
 const ox=(1-hx-e.AnchorX)*o.w,oy=(1-hy-e.AnchorY)*o.h,Fx=o.l+e.AnchorX*o.w+ox*c-oy*s,Fy=o.t+e.AnchorY*o.h+ox*s+oy*c;
-const gx=(1-hx-e.AnchorX)*w,gy=(1-hy-e.AnchorY)*h,x=Fx-(gx*c-gy*s),y=Fy-(gx*s+gy*c);
-[['ws',w/CW],['w',0],['hs',h/CH],['h',0],['xs',x/CW],['x',0],['ys',y/CH],['y',0]].forEach(([p,n])=>change(e,p,+n.toFixed(4)));
+const gx=(1-hx-e.AnchorX)*w,gy=(1-hy-e.AnchorY)*h,x=Fx-(gx*c-gy*s)-pd.l,y=Fy-(gx*s+gy*c)-pd.t;
+[['ws',w/pd.w],['w',0],['hs',h/pd.h],['h',0],['xs',x/pd.w],['x',0],['ys',y/pd.h],['y',0]].forEach(([p,n])=>change(e,p,+n.toFixed(4)));
 render()};
 onpointerup=onpointercancel=()=>{onpointermove=onpointerup=onpointercancel=null;guides=[];all()}}
 const oldRender=render,oldStop=stop;
