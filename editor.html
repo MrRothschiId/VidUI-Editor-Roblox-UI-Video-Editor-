@@ -288,7 +288,8 @@ const gw=(ws&&ws[j]>0)?Math.min(cw,ws[j]):cw;
 out.push({px:x,rx:(j%SHEET.cols)*cw,ry:Math.floor(j/SHEET.cols)*ch,cw,ch,gw,k});
 x+=gw*k+ls});
 return{out,w:Math.max(1,Math.ceil(x)),adv:cw*k+ls}}
-function glyphHtml(e,a){const g=glyphs(e);if(!g)return'';return'<span style="display:block">'+g.out.map(d=>`<b class="gs" style="position:absolute;left:${d.px.toFixed(2)}px;top:0;width:${(d.gw*d.k).toFixed(2)}px;height:${e.TextSize}px;background-position:-${(d.rx*d.k).toFixed(2)}px -${(d.ry*d.k).toFixed(2)}px;background-size:${(SHEET.cols*d.cw*d.k).toFixed(2)}px ${(SHEET.rows*d.ch*d.k).toFixed(2)}px;opacity:${a}"></b>`).join('')+'</span>'}
+function glyphBox(e,v){const g=glyphs(e);if(!g)return null;const bw=Math.max(1,v?v.w:g.w),bh=Math.max(1,v?v.h:e.TextSize),ts=Math.max(1,e.TextSize),scaled=e.TextScaled!==false,sc=scaled?Math.min(bw/Math.max(1,g.w),bh/ts):1,dw=g.w*sc,dh=ts*sc,xa=e.TextXAlignment||'Center',ya=e.TextYAlignment||'Center',ox=xa=='Left'?0:xa=='Right'?bw-dw:(bw-dw)/2,oy=ya=='Top'?0:ya=='Bottom'?bh-dh:(bh-dh)/2;return{g,sc,ox,oy,dw,dh,bw,bh,ts,scaled}}
+function glyphHtml(e,a,v){const b=glyphBox(e,v);if(!b)return'';const{g,sc,ox,oy,ts}=b;return'<span style="display:block">'+g.out.map(d=>{const k=d.k*sc;return`<b class="gs" style="position:absolute;left:${(ox+d.px*sc).toFixed(2)}px;top:${oy.toFixed(2)}px;width:${(d.gw*k).toFixed(2)}px;height:${(ts*sc).toFixed(2)}px;background-position:-${(d.rx*k).toFixed(2)}px -${(d.ry*k).toFixed(2)}px;background-size:${(SHEET.cols*d.cw*k).toFixed(2)}px ${(SHEET.rows*d.ch*k).toFixed(2)}px;opacity:${a}"></b>`}).join('')+'</span>'}
 function natSize(src){if(isz[src])return isz[src];if(isz[src]===undefined){isz[src]=0;const i=new Image();i.onload=()=>{isz[src]={w:i.naturalWidth,h:i.naturalHeight,img:i};render()};i.src=src}return null}
 function imgHtml(e,v,a){const st=e.ScaleType||'Stretch',base=`opacity:${(1-e.ImageTransparency)*a};border-radius:${rad(e,v)}px`;
 if(st=='Tile'){const tw=Math.max(1,e.TileXS*v.w+e.TileXO),th=Math.max(1,e.TileYS*v.h+e.TileYO);return `<div style="${base};background:url('${e.src}') 0 0/${tw}px ${th}px repeat"></div>`}
@@ -314,7 +315,7 @@ const q=pose(e,T),v={...q,x:q.x+q.xs*CW,y:q.y+q.ys*CH,w:q.w+q.ws*CW,h:q.h+q.hs*C
 d._e=e;d.className='el'+(e===sel?' sel':'')+(extra.includes(e)?' msel':'');
 d.style.cssText=`left:${v.x-e.AnchorX*v.w}px;top:${v.y-e.AnchorY*v.h}px;width:${v.w}px;height:${v.h}px;border-radius:${rad(e,v)}px;background:rgba(${rgb(e.BackgroundColor3)},${(1-e.BackgroundTransparency)*a});transform:rotate(${v.r}deg);transform-origin:${e.AnchorX*100}% ${e.AnchorY*100}%`;
 if(isText(e)){fixText(e);d.innerHTML=textHTML(e,a)}
-if(e.src)d.innerHTML=imgHtml(e,v,a);if(e.glyph)d.innerHTML=glyphHtml(e,a);
+if(e.src)d.innerHTML=imgHtml(e,v,a);if(e.glyph)d.innerHTML=glyphHtml(e,a,v);
 d.onpointerdown=ev=>{ev.preventDefault();document.activeElement.blur();stop();if(ev.ctrlKey||ev.metaKey){toggleSel(e);all();return}pick(e);csel=null;all();const k=$('wrap').clientWidth/CW;let o,og=[],sx,sy,cx,cy,lx=ev.clientX,ly=ev.clientY;
 rebase=()=>{o={...pose(e,T)};og=extra.map(f=>({f,o:{...pose(f,T)}}));sx=lx;sy=ly;const b=$('wrap').getBoundingClientRect(),kk=b.width/CW,p=pose(e,T);cx=b.left+(p.x+p.xs*CW)*kk;cy=b.top+(p.y+p.ys*CH)*kk};rebase();
 onpointermove=m=>{lx=m.clientX;ly=m.clientY;const S=n=>+n.toFixed(4);
@@ -447,7 +448,7 @@ const udim=(n,a,b,c,d)=>fold(n,`{${n3(v[a])}, ${n3(v[b])}},{${n3(v[c])}, ${n3(v[
 const grp=(n,h)=>h?`<details data-g="${n}" ${shut.has(n)?'':'open'}><summary class="gh">${n}</summary>${h}</details>`:'';
 if(csel===sel){P.innerHTML=grp('Data',ro('ClassName','UICorner')+ro('Name','UICorner')+ro('Parent',sel.Name)+fold('CornerRadius',`${n3(sel.CornerScale)}, ${n3(sel.CornerRadius)}`,[['Scale','CornerScale',sel.CornerScale],['Offset','CornerRadius',sel.CornerRadius]]))+'<div class="acts"><button data-act="delc">Delete UICorner</button></div>';P.querySelectorAll('details').forEach(d=>d.ontoggle=()=>shut[d.open?'delete':'add'](d.dataset.g));return}
 let h=grp('Data',ro('ClassName',sel.cls)+plain('Name')+ro('Parent','Video')+udim('Position','xs','x','ys','y')+udim('Size','ws','w','hs','h')+fold('AnchorPoint',`${sel.AnchorX}, ${sel.AnchorY}`,[['X','AnchorX',sel.AnchorX],['Y','AnchorY',sel.AnchorY]],`<button type="button" class="apbtn${anchorOn?' go':''}" data-act="setap" title="Click on the UI in the preview to set AnchorPoint">${anchorOn?'Cancel':'Set'}</button>`)+row('Rotation',inp('v.r',n3(v.r),'number','step="any"'))+plain('Visible')+ro('ZIndex',els.indexOf(sel)+1));
-if(sel.glyph)h+=grp('CustomFont',plain('Text')+plain('TextSize')+plain('LetterSpacing'));
+if(sel.glyph){const slg=(k,o,def)=>row(k,`<select data-k="${k}">${o.map(x=>`<option ${x==(sel[k]||def)?'selected':''}>${x}</option>`).join('')}</select>`);h+=grp('CustomFont',plain('Text')+plain('TextSize')+plain('LetterSpacing')+row('TextScaled',`<input type="checkbox" data-k="TextScaled" ${sel.TextScaled!==false?'checked':''}>`)+slg('TextXAlignment',['Left','Center','Right'],'Center')+slg('TextYAlignment',['Top','Center','Bottom'],'Center'))}
 h+=grp('Appearance',col('BackgroundColor3')+plain('BackgroundTransparency'));
 if(isText(sel)){fixText(sel);const sl=(k,o)=>row(k,`<select data-k="${k}">${o.map(x=>`<option ${x==sel[k]?'selected':''}>${x}</option>`).join('')}</select>`);
 const [bw,bh]=textInfo(sel),box=pose(sel,T),fits=bw<=box.w+box.ws*CW+1&&bh<=box.h+box.hs*CH+1;
@@ -505,8 +506,10 @@ if(e.cls=='ImageLabel'){const id=(e.ImageId.match(/\d+/)||[''])[0];L.push(`obj.I
 if(e.hasCorner)L.push(`local corner = Instance.new("UICorner")`,`corner.CornerRadius = UDim.new(${e.CornerScale}, ${e.CornerRadius})`,`corner.Parent = obj`);
 const ks=e.keys.filter(k=>!k.off);
 const keys=(ks.length?ks:[e.keys[0]]).map(k=>`\t\t{t = ${k.t}, v = {${Object.entries(k.v).map(([n,x])=>`${n} = ${x}`)}}, i = "${k.i}", d = "${k.d}", b = {${k.b}}},`).join('\n\t');
-if(e.glyph){const g=glyphs(e),id=(SHEET.id.match(/\d+/)||[''])[0];if(g){const ch=+(g.out[0]?.ch||0).toFixed(2);
-L.push('local kids = {}',`for _, d in {${g.out.map(d=>`{${+d.px.toFixed(2)}, ${+d.rx.toFixed(2)}, ${+d.ry.toFixed(2)}, ${+d.gw.toFixed(2)}, ${+(d.gw*d.k).toFixed(2)}}`).join(', ')}} do`,'\tlocal g = Instance.new("ImageLabel")','\tg.BackgroundTransparency = 1',`\tg.Image = ${S(id?'rbxassetid://'+id:'')}${id?'':' -- add your sheet Asset ID in Customize Font'}`,'\tg.ImageRectOffset = Vector2.new(d[2], d[3])',`\tg.ImageRectSize = Vector2.new(d[4], ${ch})`,`\tg.Position = UDim2.fromOffset(d[1], 0)`,`\tg.Size = UDim2.fromOffset(d[5], ${e.TextSize})`,'\tg.Parent = obj','\ttable.insert(kids, g)','end')}}
+if(e.glyph){const k0=e.keys[0].v,bv={w:k0.w+k0.ws*CW,h:k0.h+k0.hs*CH},b=glyphBox(e,bv),id=(SHEET.id.match(/\d+/)||[''])[0];if(b){const{g,sc,ox,oy,bw,bh,ts,scaled}=b,ch=+(g.out[0]?.ch||0).toFixed(2);
+const rows=g.out.map(d=>`{${+((ox+d.px*sc)/(scaled?bw:1)).toFixed(scaled?5:2)}, ${+(oy/(scaled?bh:1)).toFixed(scaled?5:2)}, ${+d.rx.toFixed(2)}, ${+d.ry.toFixed(2)}, ${+d.gw.toFixed(2)}, ${+((d.gw*d.k*sc)/(scaled?bw:1)).toFixed(scaled?5:2)}, ${+((ts*sc)/(scaled?bh:1)).toFixed(scaled?5:2)}}`).join(', ');
+const fn=scaled?'UDim2.fromScale':'UDim2.fromOffset';
+L.push('local kids = {}',`for _, d in {${rows}} do`,'\tlocal g = Instance.new("ImageLabel")','\tg.BackgroundTransparency = 1',`\tg.Image = ${S(id?'rbxassetid://'+id:'')}${id?'':' -- add your sheet Asset ID in Customize Font'}`,'\tg.ImageRectOffset = Vector2.new(d[3], d[4])',`\tg.ImageRectSize = Vector2.new(d[5], ${ch})`,`\tg.Position = ${fn}(d[1], d[2])`,`\tg.Size = ${fn}(d[6], d[7])`,'\tg.Parent = obj','\ttable.insert(kids, g)','end')}}
 L.push('obj.Parent = video',`table.insert(layers, {obj = obj, ${e.glyph?'kids = kids, ':''}base = {BackgroundTransparency = ${e.BackgroundTransparency}${extra}}, keys = {\n\t${keys}\n\t}})`);
 c+=`\ndo\n\t${L.join('\n\t')}\nend\n`});
 return c+`
@@ -724,7 +727,7 @@ $('cfbtn').onclick=cfOpen;$('cfno').onclick=()=>$('cf').hidden=true;$('cfap').on
 $('cfpreset').onclick=()=>{$('cfc').value=10;$('cfr').value=10;$('cfo').value=ORD;cfRead()};
 $('cfid').oninput=$('cfc').oninput=$('cfr').oninput=$('cfo').oninput=$('cfw').oninput=cfRead;
 $('cfile').onchange=()=>{const f=$('cfile').files[0];if(!f)return;const r=new FileReader();r.onload=()=>{CF.src=r.result;cfInfo();$('cfile').value=''};r.readAsDataURL(f)};
-$('cfadd').onclick=()=>{cfApply();if(!SHEET.src)return;const e=make('Frame');e.glyph=true;e.Name='CustomText';e.Text='Hello World';e.TextSize=64;e.LetterSpacing=0;e.BackgroundTransparency=1;const g=glyphs(e);e.keys[0].v.w=Math.round(g?g.w:400);e.keys[0].v.h=64;add(e)};
+$('cfadd').onclick=()=>{cfApply();if(!SHEET.src)return;const e=make('Frame');e.glyph=true;e.Name='CustomText';e.Text='Hello World';e.TextSize=64;e.LetterSpacing=0;e.TextScaled=true;e.TextXAlignment='Center';e.TextYAlignment='Center';e.BackgroundTransparency=1;const g=glyphs(e);e.keys[0].v.w=Math.round(g?g.w:400);e.keys[0].v.h=64;add(e)};
 document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>add(make(b.dataset.add)));
 document.querySelectorAll('#tabs [data-tab]').forEach(b=>b.onclick=()=>{if(b.getAttribute('aria-selected')=='true'){$('ribbon').hidden=!$('ribbon').hidden;return}document.querySelectorAll('#tabs [data-tab]').forEach(x=>x.setAttribute('aria-selected',x==b));$('ribbon').hidden=false;$('p-obj').hidden=b.dataset.tab!='obj';$('p-des').hidden=b.dataset.tab!='des';$('p-plg').hidden=b.dataset.tab!='plg'});
 $('corner').onclick=()=>{if(!sel){$('clock').textContent='Select a layer first';return}stop();if(!sel.hasCorner){sel.hasCorner=true;if(!sel.CornerRadius&&!sel.CornerScale)sel.CornerRadius=8}csel=sel;key=null;all()};
