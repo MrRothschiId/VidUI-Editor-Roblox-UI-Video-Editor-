@@ -176,7 +176,9 @@ input[type=checkbox]{width:auto}
 <label>Sheet image <input id="cfile" type="file" accept="image/*"></label>
 <label>Asset ID <input id="cfid" type="text" placeholder="After uploading it to Roblox" style="flex:1"></label>
 <label>Columns <input id="cfc" type="number" min="1"> Rows <input id="cfr" type="number" min="1"></label>
-<label style="display:block">Characters, in sheet order (left to right, top to bottom)<textarea id="cfo" spellcheck="false"></textarea></label>
+<label style="display:block">Characters, in sheet order (starts with space in plugin order)<textarea id="cfo" spellcheck="false"></textarea></label>
+<label style="display:block">Glyph widths (optional — paste "Copy widths" or leave blank to auto-measure)<textarea id="cfw" spellcheck="false" style="height:48px" placeholder="27,26,37,57,..."></textarea></label>
+<div class="acts" style="justify-content:flex-start;margin-bottom:4px"><button type="button" id="cfpreset">Use Plugin order (10×10)</button></div>
 <p id="cfi" role="status"></p>
 <div class="acts"><button id="cfno">Cancel</button><button id="cfap">Apply</button><button id="cfadd" class="go">Add text</button></div>
 </div>
@@ -256,15 +258,38 @@ function ungroupSel(){const ids=new Set(selList().map(e=>e.gid).filter(Boolean))
 els.forEach(e=>{if(ids.has(e.gid)){delete e.gid;delete e.gname}});all()}
 function keyAt(e,t){let k=e.keys.find(k=>Math.abs(k.t-t)<.005);if(!k){const prev=[...e.keys].reverse().find(k=>k.t<t)||e.keys[0];k={...structuredClone(prev),t:+t.toFixed(3),v:{...pose(e,t)},off:false,n:kix||1};delete k.kg;e.keys.push(k);e.keys.sort((a,b)=>a.t-b.t)}return k}
 const isz={};
-const ORD='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~';
-let SHEET={src:'',id:'',cols:16,rows:6,order:ORD},CF=null;
+let ORD='';for(let _c=32;_c<=126;_c++)ORD+=String.fromCharCode(_c);
+let SHEET={src:'',id:'',cols:10,rows:10,order:ORD,widths:''},CF=null,autoW={};
 try{Object.assign(SHEET,JSON.parse(localStorage.getItem('vidui-sheet')))}catch(e){}
 const gst=document.createElement('style');document.head.append(gst);
 const sheetCss=()=>gst.textContent=SHEET.src?`.gs{background-image:url("${SHEET.src}")}`:'';sheetCss();
-function glyphs(e){const n=natSize(SHEET.src);if(!n)return null;const cw=n.w/SHEET.cols,ch=n.h/SHEET.rows,k=e.TextSize/ch,adv=cw*k+e.LetterSpacing,out=[];
-[...e.Text].forEach((c,i)=>{const j=[...SHEET.order].indexOf(c);if(j>=0)out.push({px:i*adv,rx:j%SHEET.cols*cw,ry:Math.floor(j/SHEET.cols)*ch,cw,ch,k})});return{out,adv}}
-function glyphHtml(e,a){const g=glyphs(e);if(!g)return'';return'<span style="display:block">'+g.out.map(d=>`<b class="gs" style="position:absolute;left:${d.px}px;top:0;width:${d.cw*d.k}px;height:${e.TextSize}px;background-position:-${d.rx*d.k}px -${d.ry*d.k}px;background-size:${SHEET.cols*d.cw*d.k}px ${SHEET.rows*d.ch*d.k}px;opacity:${a}"></b>`).join('')+'</span>'}
-function natSize(src){if(isz[src])return isz[src];if(isz[src]===undefined){isz[src]=0;const i=new Image();i.onload=()=>{isz[src]={w:i.naturalWidth,h:i.naturalHeight};render()};i.src=src}return null}
+function parseWidths(str){return (str||'').split(/[\s,]+/).map(Number).filter(n=>n>0)}
+function measureSheetWidths(src,cols,rows,order){
+const key=`${cols}x${rows}:${order.length}:${src.length}:${src.slice(-24)}`;
+if(autoW[key])return autoW[key];
+const img=isz[src]&&isz[src].img;if(!img)return null;
+try{
+const cv=document.createElement('canvas');cv.width=img.naturalWidth;cv.height=img.naturalHeight;
+const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0);
+const cw=img.naturalWidth/cols,ch=img.naturalHeight/rows,ws=[];
+const chars=[...order];
+for(let i=0;i<chars.length;i++){
+if(chars[i].trim()===''){ws.push(Math.round(cw*0.3));continue}
+const cx=Math.floor((i%cols)*cw),cy=Math.floor(Math.floor(i/cols)*ch),iw=Math.max(1,Math.floor(cw)),ih=Math.max(1,Math.floor(ch));
+const d=ctx.getImageData(cx,cy,iw,ih).data;let right=-1;
+for(let xx=iw-1;xx>=0&&right<0;xx--)for(let yy=0;yy<ih;yy++)if(d[(yy*iw+xx)*4+3]>8){right=xx;break}
+ws.push(right<0?Math.round(cw*0.3):Math.min(cw,right+4))}
+return autoW[key]=ws}catch(err){return null}}
+function getSheetWidths(n){const p=parseWidths(SHEET.widths);if(p.length)return p;return measureSheetWidths(SHEET.src,SHEET.cols,SHEET.rows,SHEET.order)}
+function glyphs(e){const n=natSize(SHEET.src);if(!n)return null;
+const cw=n.w/SHEET.cols,ch=n.h/SHEET.rows,k=e.TextSize/ch,ls=e.LetterSpacing||0,ws=getSheetWidths(n),chars=[...SHEET.order],spaceW=e.TextSize*0.3,out=[];
+let x=0;[...e.Text].forEach(c=>{const j=chars.indexOf(c);if(c===' '||j<0){x+=spaceW+ls;return}
+const gw=(ws&&ws[j]>0)?Math.min(cw,ws[j]):cw;
+out.push({px:x,rx:(j%SHEET.cols)*cw,ry:Math.floor(j/SHEET.cols)*ch,cw,ch,gw,k});
+x+=gw*k+ls});
+return{out,w:Math.max(1,Math.ceil(x)),adv:cw*k+ls}}
+function glyphHtml(e,a){const g=glyphs(e);if(!g)return'';return'<span style="display:block">'+g.out.map(d=>`<b class="gs" style="position:absolute;left:${d.px.toFixed(2)}px;top:0;width:${(d.gw*d.k).toFixed(2)}px;height:${e.TextSize}px;background-position:-${(d.rx*d.k).toFixed(2)}px -${(d.ry*d.k).toFixed(2)}px;background-size:${(SHEET.cols*d.cw*d.k).toFixed(2)}px ${(SHEET.rows*d.ch*d.k).toFixed(2)}px;opacity:${a}"></b>`).join('')+'</span>'}
+function natSize(src){if(isz[src])return isz[src];if(isz[src]===undefined){isz[src]=0;const i=new Image();i.onload=()=>{isz[src]={w:i.naturalWidth,h:i.naturalHeight,img:i};render()};i.src=src}return null}
 function imgHtml(e,v,a){const st=e.ScaleType||'Stretch',base=`opacity:${(1-e.ImageTransparency)*a};border-radius:${rad(e,v)}px`;
 if(st=='Tile'){const tw=Math.max(1,e.TileXS*v.w+e.TileXO),th=Math.max(1,e.TileYS*v.h+e.TileYO);return `<div style="${base};background:url('${e.src}') 0 0/${tw}px ${th}px repeat"></div>`}
 if(st=='Slice'){const n=natSize(e.src);if(n){const k=e.SliceScale,L=e.SliceX0,T=e.SliceY0,R=Math.max(0,n.w-e.SliceX1),B=Math.max(0,n.h-e.SliceY1);
@@ -480,8 +505,8 @@ if(e.cls=='ImageLabel'){const id=(e.ImageId.match(/\d+/)||[''])[0];L.push(`obj.I
 if(e.hasCorner)L.push(`local corner = Instance.new("UICorner")`,`corner.CornerRadius = UDim.new(${e.CornerScale}, ${e.CornerRadius})`,`corner.Parent = obj`);
 const ks=e.keys.filter(k=>!k.off);
 const keys=(ks.length?ks:[e.keys[0]]).map(k=>`\t\t{t = ${k.t}, v = {${Object.entries(k.v).map(([n,x])=>`${n} = ${x}`)}}, i = "${k.i}", d = "${k.d}", b = {${k.b}}},`).join('\n\t');
-if(e.glyph){const g=glyphs(e),id=(SHEET.id.match(/\d+/)||[''])[0];if(g){const w=g.out.length?g.out[0].cw*g.out[0].k:0;
-L.push('local kids = {}',`local cell = Vector2.new(${+(g.out[0]?.cw||0).toFixed(2)}, ${+(g.out[0]?.ch||0).toFixed(2)})`,`for _, d in {${g.out.map(d=>`{${+d.px.toFixed(2)}, ${+d.rx.toFixed(2)}, ${+d.ry.toFixed(2)}}`).join(', ')}} do`,'\tlocal g = Instance.new("ImageLabel")','\tg.BackgroundTransparency = 1',`\tg.Image = ${S(id?'rbxassetid://'+id:'')}${id?'':' -- add your sheet Asset ID in Customize Font'}`,'\tg.ImageRectOffset = Vector2.new(d[2], d[3])','\tg.ImageRectSize = cell',`\tg.Position = UDim2.fromOffset(d[1], 0)`,`\tg.Size = UDim2.fromOffset(${+w.toFixed(2)}, ${e.TextSize})`,'\tg.Parent = obj','\ttable.insert(kids, g)','end')}}
+if(e.glyph){const g=glyphs(e),id=(SHEET.id.match(/\d+/)||[''])[0];if(g){const ch=+(g.out[0]?.ch||0).toFixed(2);
+L.push('local kids = {}',`for _, d in {${g.out.map(d=>`{${+d.px.toFixed(2)}, ${+d.rx.toFixed(2)}, ${+d.ry.toFixed(2)}, ${+d.gw.toFixed(2)}, ${+(d.gw*d.k).toFixed(2)}}`).join(', ')}} do`,'\tlocal g = Instance.new("ImageLabel")','\tg.BackgroundTransparency = 1',`\tg.Image = ${S(id?'rbxassetid://'+id:'')}${id?'':' -- add your sheet Asset ID in Customize Font'}`,'\tg.ImageRectOffset = Vector2.new(d[2], d[3])',`\tg.ImageRectSize = Vector2.new(d[4], ${ch})`,`\tg.Position = UDim2.fromOffset(d[1], 0)`,`\tg.Size = UDim2.fromOffset(d[5], ${e.TextSize})`,'\tg.Parent = obj','\ttable.insert(kids, g)','end')}}
 L.push('obj.Parent = video',`table.insert(layers, {obj = obj, ${e.glyph?'kids = kids, ':''}base = {BackgroundTransparency = ${e.BackgroundTransparency}${extra}}, keys = {\n\t${keys}\n\t}})`);
 c+=`\ndo\n\t${L.join('\n\t')}\nend\n`});
 return c+`
@@ -691,14 +716,15 @@ const r=I.q.r*Math.PI/180,made=parts.map((m,i)=>{const n=make('ImageLabel'),dx=(
 Object.assign(n,{Name:e.Name+(i?'_B':'_A'),src:m.src,ImageId:'',ImageTransparency:e.ImageTransparency,BackgroundTransparency:e.BackgroundTransparency,Visible:true,AnchorX:.5,AnchorY:.5});
 n.keys[0].v={...n.keys[0].v,xs:+((I.cx+dx*Math.cos(r)-dy*Math.sin(r))/CW).toFixed(5),x:0,ys:+((I.cy+dx*Math.sin(r)+dy*Math.cos(r))/CH).toFixed(5),y:0,ws:+(m.bw/sx/CW).toFixed(5),w:0,hs:+(m.bh/sy/CH).toFixed(5),h:0,r:I.q.r,f:I.q.f};return n});
 els.splice(els.indexOf(e),1,...made);sel=made[0];extra=[];key=null;ksl=new Set();all();note('Sliced '+e.Name+' into 2 images. Export Lua lists both so you can download them.')}
-function cfOpen(){CF={...SHEET};$('cfid').value=CF.id;$('cfc').value=CF.cols;$('cfr').value=CF.rows;$('cfo').value=CF.order;cfInfo();$('cf').hidden=false}
-function cfInfo(){const n=CF.src?natSize(CF.src):null;$('cfi').textContent=n?`Sheet ${n.w} x ${n.h} px, each cell ${+(n.w/CF.cols).toFixed(2)} x ${+(n.h/CF.rows).toFixed(2)} px. Characters in list: ${[...CF.order].length}, grid holds ${CF.cols*CF.rows}.`:'Choose your sheet image.'}
-function cfRead(){CF.id=$('cfid').value;CF.cols=Math.max(1,+$('cfc').value||1);CF.rows=Math.max(1,+$('cfr').value||1);CF.order=$('cfo').value;cfInfo()}
+function cfOpen(){CF={widths:'',...SHEET};$('cfid').value=CF.id;$('cfc').value=CF.cols;$('cfr').value=CF.rows;$('cfo').value=CF.order;$('cfw').value=CF.widths||'';cfInfo();$('cf').hidden=false}
+function cfInfo(){const n=CF.src?natSize(CF.src):null,pw=parseWidths(CF.widths);$('cfi').textContent=n?`Sheet ${n.w} x ${n.h} px, each cell ${+(n.w/CF.cols).toFixed(2)} x ${+(n.h/CF.rows).toFixed(2)} px. Characters: ${[...CF.order].length}, grid holds ${CF.cols*CF.rows}. Widths: ${pw.length?pw.length+' pasted':'auto-measured'}.`:'Choose your sheet image.'}
+function cfRead(){CF.id=$('cfid').value;CF.cols=Math.max(1,+$('cfc').value||1);CF.rows=Math.max(1,+$('cfr').value||1);CF.order=$('cfo').value.replace(/[\r\n]/g,'');CF.widths=$('cfw').value;cfInfo()}
 function cfApply(){cfRead();SHEET=CF;sheetCss();try{localStorage.setItem('vidui-sheet',JSON.stringify(SHEET))}catch(x){}$('cf').hidden=true;render()}
 $('cfbtn').onclick=cfOpen;$('cfno').onclick=()=>$('cf').hidden=true;$('cfap').onclick=cfApply;
-$('cfid').oninput=$('cfc').oninput=$('cfr').oninput=$('cfo').oninput=cfRead;
+$('cfpreset').onclick=()=>{$('cfc').value=10;$('cfr').value=10;$('cfo').value=ORD;cfRead()};
+$('cfid').oninput=$('cfc').oninput=$('cfr').oninput=$('cfo').oninput=$('cfw').oninput=cfRead;
 $('cfile').onchange=()=>{const f=$('cfile').files[0];if(!f)return;const r=new FileReader();r.onload=()=>{CF.src=r.result;cfInfo();$('cfile').value=''};r.readAsDataURL(f)};
-$('cfadd').onclick=()=>{cfApply();if(!SHEET.src)return;const e=make('Frame');e.glyph=true;e.Name='CustomText';e.Text='Hello World';e.TextSize=64;e.LetterSpacing=0;e.BackgroundTransparency=1;const g=glyphs(e);e.keys[0].v.w=Math.round(g?g.adv*[...e.Text].length:400);e.keys[0].v.h=64;add(e)};
+$('cfadd').onclick=()=>{cfApply();if(!SHEET.src)return;const e=make('Frame');e.glyph=true;e.Name='CustomText';e.Text='Hello World';e.TextSize=64;e.LetterSpacing=0;e.BackgroundTransparency=1;const g=glyphs(e);e.keys[0].v.w=Math.round(g?g.w:400);e.keys[0].v.h=64;add(e)};
 document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>add(make(b.dataset.add)));
 document.querySelectorAll('#tabs [data-tab]').forEach(b=>b.onclick=()=>{if(b.getAttribute('aria-selected')=='true'){$('ribbon').hidden=!$('ribbon').hidden;return}document.querySelectorAll('#tabs [data-tab]').forEach(x=>x.setAttribute('aria-selected',x==b));$('ribbon').hidden=false;$('p-obj').hidden=b.dataset.tab!='obj';$('p-des').hidden=b.dataset.tab!='des';$('p-plg').hidden=b.dataset.tab!='plg'});
 $('corner').onclick=()=>{if(!sel){$('clock').textContent='Select a layer first';return}stop();if(!sel.hasCorner){sel.hasCorner=true;if(!sel.CornerRadius&&!sel.CornerScale)sel.CornerRadius=8}csel=sel;key=null;all()};
